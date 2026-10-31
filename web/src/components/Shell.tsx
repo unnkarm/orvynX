@@ -1,0 +1,88 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import type { ReactNode } from "react";
+import { useSession } from "@/lib/session";
+import { activeSport } from "@/lib/cricket";
+import type { UserRole } from "@/lib/types";
+
+const icon = (d: string) => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
+interface NavItem {
+  href: string;
+  label: string;
+  svg: ReactNode;
+  roles: UserRole[];
+}
+
+const NAV: NavItem[] = [
+  { href: "/dashboard", label: "Home", svg: icon("M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"), roles: ["athlete", "scout", "organization"] },
+  { href: "/profile", label: "My athlete profile", svg: icon("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"), roles: ["athlete"] },
+  { href: "/community", label: "Community", svg: icon("M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM21 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8"), roles: ["athlete", "scout", "organization"] },
+  { href: "/studio", label: "Performance Studio", svg: icon("M23 7l-7 5 7 5zM1 5h15a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H1z"), roles: ["athlete"] },
+  { href: "/discover", label: "Discover athletes", svg: icon("M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"), roles: ["athlete", "scout", "organization"] },
+  { href: "/opportunities", label: "Opportunities", svg: icon("M12 2l3 6.5 7 .9-5.2 4.8 1.4 7L12 17.8 5.8 21.2l1.4-7L2 9.4l7-.9z"), roles: ["athlete", "scout", "organization"] },
+  { href: "/organization", label: "Organizations", svg: icon("M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1"), roles: ["scout", "organization"] },
+];
+
+export default function Shell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { session, ready, signOut } = useSession();
+
+  // Before sign-in is wired to the API, show the athlete navigation by default
+  // so every page can be reviewed.
+  const role: UserRole = session?.role ?? "athlete";
+  const items = NAV.filter((n) => n.roles.includes(role));
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <Link href="/" className="brand" aria-label="Orvyn home">
+          <b>Orvyn</b>
+          <small>{activeSport.name} MVP</small>
+        </Link>
+        <nav className="nav" aria-label="Main">
+          {items.map((n) => {
+            const current = pathname === n.href || pathname.startsWith(n.href + "/");
+            return (
+              <Link key={n.href} href={n.href} aria-current={current ? "page" : undefined}>
+                {n.svg}
+                {n.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="sidebar-foot">
+          {ready && session ? (
+            <>
+              <span>
+                {session.name} ({session.role})
+              </span>
+              <button
+                onClick={() => {
+                  signOut();
+                  router.push("/");
+                }}
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <Link href="/auth" style={{ color: "#fff" }}>
+              Sign in
+            </Link>
+          )}
+        </div>
+      </aside>
+      <main className="main" id="main">
+        {children}
+      </main>
+    </div>
+  );
+}
