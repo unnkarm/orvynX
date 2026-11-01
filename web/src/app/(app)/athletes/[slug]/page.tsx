@@ -9,12 +9,23 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const a = athleteBySlug(slug);
-  return { title: a ? a.name : "Athlete not found" };
+  return { title: a ? a.name : "Athlete profile" };
 }
 
 export default async function PublicProfile({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const athlete = athleteBySlug(slug);
+  let athlete = athleteBySlug(slug);
+
+  try {
+    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+    const res = await fetch(`${base}/api/v1/athletes/${slug}`, { next: { revalidate: 60 } });
+    if (res.ok) {
+      athlete = await res.json();
+    }
+  } catch {
+    /* fallback to mock */
+  }
+
   if (!athlete) notFound();
   return <ProfileView athlete={athlete} />;
 }

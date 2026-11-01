@@ -64,13 +64,39 @@ export default function Studio() {
     return () => URL.revokeObjectURL(u);
   }, [file]);
 
-  function run() {
-    // The real flow uploads to FastAPI, which queues the pose pipeline on a worker.
+  const [reportData, setReportData] = useState<typeof demoReport>(demoReport);
+
+  async function run() {
     setStatus("running");
-    setTimeout(() => setStatus("done"), 1400);
+    try {
+      if (file) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("clip_name", file.name);
+        const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+        const res = await fetch(`${base}/api/v1/studio/analyze`, {
+          method: "POST",
+          body: formData,
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json.deliveries && json.deliveries.length > 0) {
+            setReportData({ clip: json.clip, deliveries: json.deliveries });
+            setStatus("done");
+            return;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Studio API request fallback:", err);
+    }
+    setTimeout(() => {
+      setReportData(demoReport);
+      setStatus("done");
+    }, 1200);
   }
 
-  const d = demoReport.deliveries;
+  const d = reportData.deliveries;
   const headVals = d.map((x) => x.head);
   const stanceSpread = Math.max(...d.map((x) => x.kneeAngle)) - Math.min(...d.map((x) => x.kneeAngle));
   const flagged = d.filter((x) => Math.abs(x.head - mean(headVals)) > 1.5 * sd(headVals));

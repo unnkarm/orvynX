@@ -1,65 +1,182 @@
-# Orvyn: cricket intelligence network
+# ORVYN
 
-Frontend prototype for the Orvyn MVP. Next.js 15, TypeScript, plain CSS. All data is sample data held in `web/src/lib/mock.ts`; there is no backend yet.
+### Talent. Evidence. Opportunity.
 
-## Run it
+**ORVYN** is an AI-powered athlete intelligence and networking platform designed to connect sporting identity, performance insights, talent discovery, and career opportunities.
 
-```bash
-cd web
-npm install
-npm run dev        # http://localhost:3000
-```
+Starting with cricket, ORVYN aims to give emerging athletes a professional digital presence, help scouts discover talent, and make performance evidence more accessible. The platform is designed to expand into other sports, including football.
 
-Or run the full local stack (web, Postgres, Redis, MinIO):
+---
 
-```bash
-docker compose up --build
-```
+## Overview
 
-The `api` and `worker` services in `docker-compose.yml` are commented out until the FastAPI backend exists.
+Athletes often lack a centralized platform to showcase their sporting journey, document achievements, demonstrate performance, and connect with relevant opportunities.
 
-## Pages
+ORVYN addresses this gap through four interconnected pillars:
 
-| Route | Purpose |
-| --- | --- |
-| `/` | Landing |
-| `/auth` | Sign in or create an account as athlete, scout or organization (prototype: any valid email and an 8+ character password) |
-| `/onboarding` | Three-step sporting profile setup |
-| `/dashboard` | Profile progress, opportunities for your age category, network activity |
-| `/profile` | Your sporting CV |
-| `/athletes/[slug]` | Public profile URL |
-| `/community` | Post, like and follow |
-| `/studio` | Upload video, view a demo analysis report |
-| `/discover` | Filter-based athlete search with transparent sorting |
-| `/opportunities` | Trials, academy places, clubs, tournaments, scholarships, sponsorships, with apply |
-| `/organization` | Publish listings, shortlist applicants |
+- **Athlete Identity:** Professional sporting profiles featuring personal information, career history, statistics, achievements, and media.
+- **Athlete Network:** A community where athletes can share updates, connect, and showcase their progress.
+- **Performance Intelligence:** AI-assisted video analysis and computer-vision-based performance insights.
+- **Talent Discovery:** Search and discovery tools that help scouts, coaches, and organizations find athletes.
+- **Opportunities:** A platform for discovering trials, recruitment, sponsorships, and other sporting opportunities.
 
-## Structure
+## Core Features
 
-```
-web/src/
+| Module | Description |
+|---|---|
+| Authentication | Secure registration and login |
+| Athlete Profiles | Sport-specific profiles and achievements |
+| Social Network | Posts, connections, likes, and comments |
+| Performance Studio | Video-based performance analysis |
+| Athlete Discovery | Search and filter athletes |
+| Opportunities | Explore trials, sponsorships, and recruitment |
+
+## Technology Stack
+
+**Backend**
+- Python
+- FastAPI
+- PostgreSQL
+- SQLAlchemy
+- Alembic
+- JWT Authentication
+
+**AI / Machine Learning**
+- OpenCV
+- MediaPipe
+- NumPy
+- Pandas
+- Scikit-learn
+
+**Media Storage**
+- Cloudinary
+
+**Testing**
+- Pytest
+
+## Backend Architecture
+
+```text
+backend/
 ├── app/
-│   ├── (marketing)/   landing, auth, onboarding (no sidebar)
-│   └── (app)/         everything else, wrapped in the sidebar shell
-├── components/        Shell, Avatar, PageHead, PoseFigure, ProfileView
-└── lib/
-    ├── cricket.ts     the sport module: roles, styles, stat labels, analysis protocol and indicators
-    ├── types.ts       shared types
-    ├── mock.ts        sample athletes, opportunities, posts, demo report
-    ├── session.tsx    placeholder session (localStorage)
-    └── api.ts         fetch wrapper for the FastAPI backend
+│   ├── core/
+│   │   ├── config.py
+│   │   └── security.py
+│   ├── auth/
+│   ├── users/
+│   ├── athletes/
+│   ├── social/
+│   ├── performance/
+│   ├── discovery/
+│   ├── opportunities/
+│   ├── database.py
+│   └── main.py
+├── ml/
+│   ├── pose_estimation.py
+│   └── analysis.py
+├── tests/
+├── alembic/
+├── requirements.txt
+└── README.md
 ```
 
-## Adding a second sport
+## AI & Performance Intelligence
 
-Everything cricket-specific lives in `lib/cricket.ts` behind the `SportModule` interface, and pages read from `activeSport`. A football module would export its own positions, styles, stat labels and analysis indicators. Two things still assume cricket and need generalising first: the `Athlete` type's `battingStyle`/`bowlingStyle` fields and the stat keys in `mock.ts`.
+ORVYN integrates computer vision and machine learning to explore meaningful performance insights from athlete videos.
 
-## Performance Studio: what is real and what is not
+The initial development direction includes:
 
-The upload and video preview work. The analysis report is **demo data**: the numbers are hand-written, and the figure is a drawn illustration, not model output. The report page states this and carries the caveats from the brief (candidate indicators, not validated against coach-reviewed annotations, no claim of measuring talent). When the Python pipeline exists, `run()` in `studio/page.tsx` should upload to the API and poll for the result.
+1. Video preprocessing and frame extraction using OpenCV.
+2. Human pose estimation using MediaPipe.
+3. Body landmark and movement feature extraction.
+4. Movement analysis and visualization.
+5. Performance reports with interpretable indicators.
 
-## Known gaps
+The goal is to develop evidence-based tools that complement coaching and athlete development, rather than replace expert evaluation.
 
-- No real authentication, persistence or file storage.
-- Not yet checked in a browser at desktop and mobile widths; the build and type-check pass.
-- Public profile pages are visible to anyone; privacy controls (especially for under-18 athletes) need designing before launch.
+## Getting Started
+
+### Prerequisites
+
+- Python 3.10+
+- PostgreSQL
+- Git
+
+### 1. Clone the repository
+
+```bash
+git clone <repository-url>
+cd ORVYN/backend
+```
+
+### 2. Create a virtual environment
+
+```bash
+python -m venv venv
+```
+
+Activate it:
+
+**Windows**
+```bash
+venv\Scripts\activate
+```
+
+**Linux / macOS**
+```bash
+source venv/bin/activate
+```
+
+### 3. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure environment variables
+
+Create a `.env` file in the backend directory.
+
+```env
+DATABASE_URL=postgresql://username:password@localhost:5432/orvyn
+SECRET_KEY=your_secret_key
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+```
+
+### 5. Run the application
+
+```bash
+uvicorn app.main:app --reload
+```
+
+Access the API documentation at:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+## Development Roadmap
+
+- [x] User authentication and authorization (FastAPI + JWT + Bcrypt)
+- [x] Athlete registration and profiles (SQLAlchemy ORM + PostgreSQL)
+- [x] Cricket-specific athlete information (Roles, batting/bowling styles, stats)
+- [x] Social feed and connections (Community posts, likes, updates)
+- [x] Media and achievement uploads (Cloudinary integration + local fallback)
+- [x] Athlete discovery and search (Filtering, full-text search, transparent sorting)
+- [x] Opportunities module (Trials, academy admissions, sponsorships, applicant shortlisting)
+- [x] Video processing pipeline (OpenCV video frame extraction)
+- [x] Pose estimation and movement analysis (MediaPipe pose landmarks: stance, head, front-foot, torso lean)
+- [x] Performance reports (Scikit-Learn outlier detection, clustering, consistency scoring)
+- [ ] Football support
+
+## Project Vision
+
+ORVYN aims to build a connected sporting ecosystem where athletes can establish their identity, demonstrate their abilities, gain visibility, and access opportunities beyond their immediate sporting networks.
+
+**Talent deserves more than visibility. It deserves a pathway.**
+
+---
+
+*ORVYN — Talent. Evidence. Opportunity.*

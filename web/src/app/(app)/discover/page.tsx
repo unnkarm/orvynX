@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import Avatar from "@/components/Avatar";
@@ -34,9 +34,44 @@ export default function Discover() {
   const bowling = activeSport.styleGroups.find((g) => g.key === "bowlingStyle")!;
   const tournaments = useMemo(() => Array.from(new Set(athletes.flatMap((a) => a.tournaments))).sort(), []);
 
+  const [athletesList, setAthletesList] = useState(athletes);
+  const [shortlisted, setShortlisted] = useState<Set<string>>(new Set());
+
+  // Load live athlete records from backend or use mock data
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("orvyn.shortlist");
+      if (stored) setShortlisted(new Set(JSON.parse(stored)));
+    } catch {}
+
+    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+    fetch(`${base}/api/v1/athletes`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          setAthletesList(data);
+        }
+      })
+      .catch(() => {
+        /* backend offline, mock used */
+      });
+  }, []);
+
+  function toggleShortlist(slug: string) {
+    setShortlisted((prev) => {
+      const next = new Set(prev);
+      if (next.has(slug)) next.delete(slug);
+      else next.add(slug);
+      try {
+        localStorage.setItem("orvyn.shortlist", JSON.stringify(Array.from(next)));
+      } catch {}
+      return next;
+    });
+  }
+
   const results = useMemo(() => {
     const q = f.q.trim().toLowerCase();
-    return athletes
+    return athletesList
       .filter((a) => !q || a.location.toLowerCase().includes(q) || a.name.toLowerCase().includes(q))
       .filter((a) => !f.role || a.role === f.role)
       .filter((a) => !f.batting || a.battingStyle === f.batting)
@@ -48,7 +83,7 @@ export default function Discover() {
       .filter((a) => !f.minWickets || a.stats.wickets >= Number(f.minWickets))
       .filter((a) => !f.verifiedOnly || a.achievements.some((x) => x.verified))
       .sort((a, b) => SORTS[sort].get(b) - SORTS[sort].get(a));
-  }, [f, sort]);
+  }, [athletesList, f, sort]);
 
   const select = (label: string, key: keyof typeof initial, options: string[]) => (
     <label className="field">
@@ -136,7 +171,13 @@ export default function Discover() {
                   </div>
                 </div>
                 <div className="row">
-                  <button className="btn small secondary">Shortlist</button>
+                  <button
+                    className={shortlisted.has(a.slug) ? "btn small" : "btn small secondary"}
+                    onClick={() => toggleShortlist(a.slug)}
+                    aria-pressed={shortlisted.has(a.slug)}
+                  >
+                    {shortlisted.has(a.slug) ? "Shortlisted" : "Shortlist"}
+                  </button>
                 </div>
               </article>
             );

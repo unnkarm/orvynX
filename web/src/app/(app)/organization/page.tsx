@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import PageHead from "@/components/PageHead";
-import { athletes, opportunities } from "@/lib/mock";
+import { athletes, opportunities as seedOpps } from "@/lib/mock";
+import { useSession } from "@/lib/session";
 import type { OpportunityType } from "@/lib/types";
 
 const TYPES: OpportunityType[] = ["Trial", "Academy admission", "Club recruitment", "Tournament", "Scholarship", "Sponsorship"];
@@ -22,7 +23,10 @@ const seed: Applicant[] = [
 ];
 
 export default function OrganizationDashboard() {
-  const [listings, setListings] = useState(opportunities.slice(0, 3).map((o) => ({ id: o.id, title: o.title, type: o.type, deadline: o.deadline })));
+  const { session } = useSession();
+  const [listings, setListings] = useState(
+    seedOpps.slice(0, 3).map((o) => ({ id: o.id, title: o.title, type: o.type, deadline: o.deadline }))
+  );
   const [apps, setApps] = useState<Applicant[]>(seed);
   const [title, setTitle] = useState("");
   const [type, setType] = useState<OpportunityType>("Trial");
@@ -30,18 +34,75 @@ export default function OrganizationDashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  function publish(e: React.FormEvent) {
+  useEffect(() => {
+    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+    // Fetch opportunities
+    fetch(`${base}/api/v1/opportunities`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          setListings(data.map((o: any) => ({ id: o.id, title: o.title, type: o.type, deadline: o.deadline })));
+        }
+      })
+      .catch(() => {});
+
+    // Fetch applications
+    fetch(`${base}/api/v1/opportunities/applications/all`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          setApps(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function publish(e: React.FormEvent) {
     e.preventDefault();
     if (!title.trim() || !deadline) return setError("Add a title and a closing date.");
     setError("");
-    setListings([{ id: `new-${Date.now()}`, title: title.trim(), type, deadline }, ...listings]);
+
+    const newId = `op-${Date.now()}`;
+    const newListing = { id: newId, title: title.trim(), type, deadline };
+    setListings([newListing, ...listings]);
     setNotice(type === "Sponsorship" ? "Submitted. Sponsorships are reviewed by the Orvyn team before they go live." : "Published.");
+
+    try {
+      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+      await fetch(`${base}/api/v1/opportunities`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          type,
+          organization: session?.name || "Organization",
+          location: "India",
+          deadline,
+          ageCategories: ["Under 19", "Under 23"],
+          summary: "Published opportunity on Orvyn platform.",
+        }),
+      });
+    } catch {}
+
     setTitle("");
     setDeadline("");
   }
 
-  const setStatus = (i: number, status: Applicant["status"]) =>
+  async function setStatus(i: number, status: Applicant["status"]) {
+    const target = apps[i];
     setApps((a) => a.map((x, j) => (j === i ? { ...x, status } : x)));
+
+    if (target) {
+      try {
+        const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+        await fetch(`${base}/api/v1/opportunities/${target.listingId}/applicants/${target.slug}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+      } catch {}
+    }
+  }
 
   return (
     <>
@@ -97,11 +158,17 @@ export default function OrganizationDashboard() {
             </thead>
             <tbody>
               {apps.map((ap, i) => {
-                const a = athletes.find((x) => x.slug === ap.slug)!;
-                const l = opportunities.find((x) => x.id === ap.listingId)!;
+                const a = athletes.find((x) => x.slug === ap.slug) || {
+                  name: ap.slug.replace("-", " "),
+                  role: "Athlete",
+                  stats: { runs: 0 },
+                };
+                const l = listings.find((x) => x.id === ap.listingId) || seedOpps.find((x) => x.id === ap.listingId) || {
+                  title: "Listing",
+                };
                 return (
                   <tr key={ap.slug + ap.listingId}>
-                    <td><Link href={`/athletes/${a.slug}`} style={{ fontWeight: 700 }}>{a.name}</Link></td>
+                    <td><Link href={`/athletes/${ap.slug}`} style={{ fontWeight: 700 }}>{a.name}</Link></td>
                     <td>{a.role}</td>
                     <td>{l.title}</td>
                     <td className="num">{a.stats.runs}</td>

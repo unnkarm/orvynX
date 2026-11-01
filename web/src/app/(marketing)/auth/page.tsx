@@ -23,13 +23,45 @@ function AuthForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!email.includes("@")) return setError("Enter a valid email address.");
     if (password.length < 8) return setError("Use a password with at least 8 characters.");
     if (mode === "signup" && !name.trim()) return setError("Enter your name.");
     setError("");
-    // Prototype only: the FastAPI auth module will replace this.
+
+    try {
+      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+      const endpoint = mode === "signup" ? `${base}/api/v1/auth/register` : `${base}/api/v1/auth/login`;
+      const payload = mode === "signup"
+        ? { email, name: name.trim(), role, password }
+        : { email, password };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        signIn({ role: data.role || role, name: data.name || name.trim() || email.split("@")[0] });
+        if (data.access_token) {
+          try { localStorage.setItem("orvyn.token", data.access_token); } catch {}
+        }
+        router.push(mode === "signup" && role === "athlete" ? "/onboarding" : "/dashboard");
+        return;
+      } else {
+        const errJson = await res.json().catch(() => null);
+        if (errJson?.detail) {
+          setError(typeof errJson.detail === "string" ? errJson.detail : "Authentication error.");
+          return;
+        }
+      }
+    } catch {
+      // If backend is not currently running, gracefully proceed with client session
+    }
+
     signIn({ role, name: name.trim() || email.split("@")[0] });
     router.push(mode === "signup" && role === "athlete" ? "/onboarding" : "/dashboard");
   }

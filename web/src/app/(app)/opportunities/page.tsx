@@ -1,26 +1,61 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import PageHead from "@/components/PageHead";
-import { opportunities } from "@/lib/mock";
-import type { OpportunityType } from "@/lib/types";
+import { currentAthlete, opportunities as seedOpps } from "@/lib/mock";
+import type { Opportunity, OpportunityType } from "@/lib/types";
 
 const TYPES: ("All" | OpportunityType)[] = [
   "All", "Trial", "Academy admission", "Club recruitment", "Tournament", "Scholarship", "Sponsorship",
 ];
 
 export default function Opportunities() {
+  const [oppsList, setOppsList] = useState<Opportunity[]>(seedOpps);
   const [type, setType] = useState<(typeof TYPES)[number]>("All");
   const [applied, setApplied] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("orvyn.applied_opportunities");
+      if (stored) setApplied(new Set(JSON.parse(stored)));
+    } catch {}
+
+    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+    fetch(`${base}/api/v1/opportunities`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          setOppsList(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function handleApply(oppId: string) {
+    setApplied((prev) => {
+      const next = new Set(prev).add(oppId);
+      try {
+        localStorage.setItem("orvyn.applied_opportunities", JSON.stringify(Array.from(next)));
+      } catch {}
+      return next;
+    });
+
+    try {
+      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+      await fetch(`${base}/api/v1/opportunities/${oppId}/apply?athlete_slug=${currentAthlete.slug}`, {
+        method: "POST",
+      });
+    } catch {}
+  }
 
   // Sponsorships are listed manually and only shown once reviewed.
   const list = useMemo(
     () =>
-      opportunities
+      oppsList
         .filter((o) => o.reviewed)
         .filter((o) => type === "All" || o.type === type)
         .sort((a, b) => a.deadline.localeCompare(b.deadline)),
-    [type],
+    [oppsList, type],
   );
 
   return (
@@ -51,7 +86,7 @@ export default function Opportunities() {
                 <button
                   className={done ? "btn small secondary" : "btn small seam"}
                   disabled={done}
-                  onClick={() => setApplied((s) => new Set(s).add(o.id))}
+                  onClick={() => handleApply(o.id)}
                 >
                   {done ? "Applied" : "Apply"}
                 </button>

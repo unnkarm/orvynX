@@ -5,7 +5,7 @@ services:
     build:
       context: ./web
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_API_URL: http://localhost:8080
     ports:
       - "3000:3000"
 
@@ -16,7 +16,7 @@ services:
       POSTGRES_PASSWORD: orvyn_dev
       POSTGRES_DB: orvyn
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -30,33 +30,34 @@ services:
     ports:
       - "6379:6379"
 
-  # S3-compatible object storage for videos, images and certificates.
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: orvyn
-      MINIO_ROOT_PASSWORD: orvyn_dev_secret
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - miniodata:/data
+  # Optional S3-compatible storage (Not needed - ORVYN uses Cloudinary for media storage).
+  # If needed in future, use Quay.io: image: quay.io/minio/minio:latest
+  # minio:
+  #   image: quay.io/minio/minio:latest
+  #   command: server /data --console-address ":9001"
+  #   environment:
+  #     MINIO_ROOT_USER: orvyn
+  #     MINIO_ROOT_PASSWORD: orvyn_dev_secret
+  #   ports:
+  #     - "9000:9000"
+  #     - "9001:9001"
+  #   volumes:
+  #     - miniodata:/data
 
-  # api:
-  #   build: ./backend
-  #   command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-  #   env_file: ./backend/.env
-  #   depends_on:
-  #     postgres: { condition: service_healthy }
-  #     redis: { condition: service_started }
-  #   ports: ["8000:8000"]
-  #
-  # worker:
-  #   build: ./backend
-  #   command: rq worker video-analysis    # or Celery; decide when the pipeline lands
-  #   depends_on: [redis, minio]
+  api:
+    build: ./backend
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      - DATABASE_URL=postgresql://orvyn:orvyn_dev@postgres:5432/orvyn
+    env_file:
+      - ./backend/.env
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["8080:8000"]
+    volumes:
+      - ./backend:/app
 
 volumes:
   pgdata:
-  miniodata:
+  # miniodata:
+

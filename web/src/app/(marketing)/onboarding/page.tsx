@@ -53,7 +53,7 @@ export default function Onboarding() {
   const batting = activeSport.styleGroups.find((g) => g.key === "battingStyle")!;
   const bowling = activeSport.styleGroups.find((g) => g.key === "bowlingStyle")!;
 
-  function next() {
+  async function next() {
     if (step === 0 && (!f.age || !f.location.trim() || !f.ageCategory)) {
       return setError("Add your age, location and age category to continue.");
     }
@@ -61,8 +61,37 @@ export default function Onboarding() {
       return setError("Choose your role, batting style and bowling style to continue.");
     }
     setError("");
-    if (step < 2) setStep(step + 1);
-    else router.push("/profile");
+    if (step < 2) {
+      setStep(step + 1);
+    } else {
+      try {
+        let athleteName = "New Athlete";
+        try {
+          const raw = localStorage.getItem("orvyn.session");
+          if (raw) athleteName = JSON.parse(raw).name || athleteName;
+        } catch {}
+        const slug = athleteName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+        const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+        await fetch(`${base}/api/v1/athletes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            slug,
+            name: athleteName,
+            age: Number(f.age) || 18,
+            ageCategory: f.ageCategory,
+            location: f.location,
+            role: f.role,
+            battingStyle: f.battingStyle,
+            bowlingStyle: f.bowlingStyle,
+            level: f.level || "Club",
+            teams: f.team ? [f.team] : [],
+            tournaments: f.tournaments ? f.tournaments.split(",").map((t) => t.trim()) : [],
+          }),
+        });
+      } catch {}
+      router.push("/profile");
+    }
   }
 
   return (

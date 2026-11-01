@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import Avatar from "@/components/Avatar";
@@ -16,17 +16,50 @@ export default function Community() {
   const [kind, setKind] = useState<PostKind>("Update");
   const [body, setBody] = useState("");
 
-  function publish(e: React.FormEvent) {
+  useEffect(() => {
+    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+    fetch(`${base}/api/v1/community/posts`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data) && data.length > 0) {
+          setPosts(data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function publish(e: React.FormEvent) {
     e.preventDefault();
     if (!body.trim()) return;
-    setPosts([
-      { id: `p-${Date.now()}`, authorSlug: currentAthlete.slug, kind, body: body.trim(), when: "Just now", likes: 0, comments: 0, shares: 0 },
-      ...posts,
-    ]);
+    const newPostId = `p-${Date.now()}`;
+    const newPost: Post = {
+      id: newPostId,
+      authorSlug: currentAthlete.slug,
+      kind,
+      body: body.trim(),
+      when: "Just now",
+      likes: 0,
+      comments: 0,
+      shares: 0,
+    };
+    setPosts([newPost, ...posts]);
     setBody("");
+
+    try {
+      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+      await fetch(`${base}/api/v1/community/posts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          authorSlug: currentAthlete.slug,
+          kind,
+          body: newPost.body,
+        }),
+      });
+    } catch {}
   }
 
-  function toggleLike(id: string) {
+  async function toggleLike(id: string) {
     const on = liked.has(id);
     setLiked((s) => {
       const n = new Set(s);
@@ -34,6 +67,13 @@ export default function Community() {
       return n;
     });
     setPosts((ps) => ps.map((p) => (p.id === id ? { ...p, likes: p.likes + (on ? -1 : 1) } : p)));
+
+    try {
+      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+      await fetch(`${base}/api/v1/community/posts/${id}/like?athlete_slug=${currentAthlete.slug}`, {
+        method: "POST",
+      });
+    } catch {}
   }
 
   const suggestions = athletes.filter((a) => a.slug !== currentAthlete.slug).slice(0, 4);
@@ -60,14 +100,17 @@ export default function Community() {
           </form>
 
           {posts.map((p) => {
-            const a = athleteBySlug(p.authorSlug)!;
+            const a = athleteBySlug(p.authorSlug) || {
+              name: p.authorSlug.replace("-", " "),
+              role: "Athlete",
+            };
             const on = liked.has(p.id);
             return (
               <article key={p.id} className="panel post">
                 <div className="post-head">
                   <Avatar name={a.name} />
                   <div>
-                    <Link href={`/athletes/${a.slug}`} style={{ fontWeight: 700 }}>{a.name}</Link>
+                    <Link href={`/athletes/${p.authorSlug}`} style={{ fontWeight: 700 }}>{a.name}</Link>
                     <div className="muted small">{a.role} · {p.when}</div>
                   </div>
                   <span className="tag stump" style={{ marginLeft: "auto" }}>{p.kind}</span>
