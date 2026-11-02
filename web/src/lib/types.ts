@@ -1,4 +1,4 @@
-export type UserRole = "athlete" | "scout" | "organization";
+export type UserRole = "athlete" | "coach" | "scout" | "organization";
 
 export type PlayingLevel =
   | "School"

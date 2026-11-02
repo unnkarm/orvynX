@@ -1,30 +1,28 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class DeliveryReadingSchema(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     delivery: int
     head: float        # head displacement, % of body height
-    frontFoot: float = Field(..., alias="front_foot")   # % of body height
-    kneeAngle: float = Field(..., alias="knee_angle")   # degrees at set-up
-    torsoLean: float = Field(..., alias="torso_lean")   # degrees from vertical at front-foot landing
-    isOutlier: bool = Field(default=False, alias="is_outlier")
-
-    class Config:
-        populate_by_name = True
+    frontFoot: float = Field(..., validation_alias=AliasChoices("frontFoot", "front_foot"))
+    kneeAngle: float = Field(..., validation_alias=AliasChoices("kneeAngle", "knee_angle"))
+    torsoLean: float = Field(..., validation_alias=AliasChoices("torsoLean", "torso_lean"))
+    isOutlier: bool = Field(default=False, validation_alias=AliasChoices("isOutlier", "is_outlier"))
 
 
 class AnalysisSummarySchema(BaseModel):
-    clip: str
-    totalDeliveries: int = Field(..., alias="total_deliveries")
-    averageHeadMovement: float = Field(..., alias="average_head_movement")
-    stanceSpread: float = Field(..., alias="stance_spread")
-    flaggedDeliveriesCount: int = Field(..., alias="flagged_deliveries_count")
-    techniqueConsistencyScore: float = Field(default=85.0, alias="technique_consistency_score")
+    model_config = ConfigDict(populate_by_name=True)
 
-    class Config:
-        populate_by_name = True
+    clip: str
+    totalDeliveries: int = Field(..., validation_alias=AliasChoices("totalDeliveries", "total_deliveries"))
+    averageHeadMovement: float = Field(..., validation_alias=AliasChoices("averageHeadMovement", "average_head_movement"))
+    stanceSpread: float = Field(..., validation_alias=AliasChoices("stanceSpread", "stance_spread"))
+    flaggedDeliveriesCount: int = Field(..., validation_alias=AliasChoices("flaggedDeliveriesCount", "flagged_deliveries_count"))
+    techniqueConsistencyScore: float = Field(default=85.0, validation_alias=AliasChoices("techniqueConsistencyScore", "technique_consistency_score"))
 
 
 class PoseAnalysisRequest(BaseModel):
@@ -34,15 +32,13 @@ class PoseAnalysisRequest(BaseModel):
 
 
 class AnalysisResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+
     id: str
     clip: str
     status: str
     summary: AnalysisSummarySchema
     deliveries: List[DeliveryReadingSchema]
-    jointLandmarks: Optional[Dict[str, Any]] = Field(default_dict={}, alias="joint_landmarks")
-    mlInsights: Optional[Dict[str, Any]] = Field(default_dict={}, alias="ml_insights")
+    jointLandmarks: Optional[Dict[str, Any]] = Field(default_factory=dict, validation_alias=AliasChoices("jointLandmarks", "joint_landmarks"))
+    mlInsights: Optional[Dict[str, Any]] = Field(default_factory=dict, validation_alias=AliasChoices("mlInsights", "ml_insights"))
     created_at: Optional[datetime] = None
-
-    class Config:
-        populate_by_name = True
-        from_attributes = True

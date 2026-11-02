@@ -211,6 +211,7 @@ def create_athlete(
 
 
 @router.put("/{slug}", response_model=AthleteResponse)
+@router.patch("/{slug}", response_model=AthleteResponse)
 def update_athlete(
     slug: str,
     athlete_in: AthleteUpdate,
@@ -224,16 +225,22 @@ def update_athlete(
     update_data = athlete_in.model_dump(exclude_unset=True)
     if "stats" in update_data and update_data["stats"]:
         stats = update_data.pop("stats")
-        if "matches" in stats: athlete.matches = stats["matches"]
-        if "runs" in stats: athlete.runs = stats["runs"]
+        if "matches" in stats and stats["matches"] is not None: athlete.matches = stats["matches"]
+        if "runs" in stats and stats["runs"] is not None: athlete.runs = stats["runs"]
         if "batting_avg" in stats or "battingAvg" in stats: athlete.batting_avg = stats.get("batting_avg", stats.get("battingAvg"))
         if "strike_rate" in stats or "strikeRate" in stats: athlete.strike_rate = stats.get("strike_rate", stats.get("strikeRate"))
-        if "wickets" in stats: athlete.wickets = stats["wickets"]
-        if "economy" in stats: athlete.economy = stats["economy"]
+        if "wickets" in stats and stats["wickets"] is not None: athlete.wickets = stats["wickets"]
+        if "economy" in stats and stats["economy"] is not None: athlete.economy = stats["economy"]
 
+    field_map = {
+        "battingStyle": "batting_style",
+        "bowlingStyle": "bowling_style",
+        "ageCategory": "age_category",
+    }
     for field, value in update_data.items():
-        if hasattr(athlete, field):
-            setattr(athlete, field, value)
+        col_name = field_map.get(field, field)
+        if hasattr(athlete, col_name):
+            setattr(athlete, col_name, value)
 
     db.commit()
     db.refresh(athlete)

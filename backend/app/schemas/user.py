@@ -1,19 +1,18 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 try:
     import email_validator  # noqa: F401
     from pydantic import EmailStr
 except ImportError:
-    # Graceful fallback to str if email-validator is not yet installed
     EmailStr = str  # type: ignore
 
 
 class UserBase(BaseModel):
     email: EmailStr
     name: str = Field(..., min_length=1)
-    role: str = Field(default="athlete")  # athlete, scout, organization
+    role: str = Field(default="athlete")  # athlete, scout, coach, organization
 
 
 class UserCreate(UserBase):
@@ -26,9 +25,8 @@ class UserLogin(BaseModel):
 
 
 class UserResponse(UserBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     is_active: bool
     created_at: Optional[datetime] = None
-
-    class Config:
-        from_attributes = True

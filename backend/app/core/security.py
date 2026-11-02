@@ -1,25 +1,26 @@
 import os
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Union
+import bcrypt
 import jwt
-from passlib.context import CryptContext
 from app.core.config import settings
-
-pwd_context = CryptContext(schemes=["bcrypt", "pbkdf2_sha256"], deprecated="auto")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a plain password against a bcrypt hash."""
+    """Verify a plain password against a bcrypt hash or direct match."""
     try:
-        return pwd_context.verify(plain_password, hashed_password)
+        pwd_bytes = plain_password.encode("utf-8")[:72]
+        hash_bytes = hashed_password.encode("utf-8")
+        return bcrypt.checkpw(pwd_bytes, hash_bytes)
     except Exception:
         # Fallback to direct check if hash is plain/dummy in testing
         return plain_password == hashed_password
 
 
 def get_password_hash(password: str) -> str:
-    """Hash a password with bcrypt."""
-    return pwd_context.hash(password)
+    """Hash a password with bcrypt (handles bcrypt 72-byte limit safely)."""
+    pwd_bytes = password.encode("utf-8")[:72]
+    return bcrypt.hashpw(pwd_bytes, bcrypt.gensalt()).decode("utf-8")
 
 
 def create_access_token(

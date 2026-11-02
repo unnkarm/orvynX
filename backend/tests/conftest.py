@@ -1,5 +1,11 @@
 import os
 import sys
+
+# Configure environment for tests before importing app
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+os.environ["MPLCONFIGDIR"] = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "uploads", "mpl"))
+os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

@@ -50,9 +50,8 @@ app.add_middleware(
 os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
 app.mount("/media", StaticFiles(directory=settings.UPLOAD_DIR), name="media")
 
-# Mount API v1 router and root aliases for convenience
+# Mount API v1 router
 app.include_router(api_router, prefix=settings.API_V1_STR)
-app.include_router(api_router, prefix="", include_in_schema=False)
 
 
 @app.get("/health", tags=["Health"])

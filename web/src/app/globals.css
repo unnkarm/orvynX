@@ -192,8 +192,25 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   padding: 1.25rem 1.5rem; border-radius: 0 var(--r-md) var(--r-md) 0; max-width: 78ch;
 }
 .honest h3 { margin-bottom: .4rem; }
-.footer { padding: 2rem clamp(1rem, 4vw, 3rem); color: var(--ink-soft); font-size: .875rem; border-top: 1px solid var(--line); margin-top: 2rem; }
-@media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
+.site-nav { display: flex; align-items: center; gap: 1.25rem; }
+.site-nav a { text-decoration: none; font-size: 0.9375rem; font-weight: 500; color: var(--ink-soft); transition: color .15s; }
+.site-nav a:hover { color: var(--ink); }
+.step-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); padding: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.step-num { width: 30px; height: 30px; border-radius: 50%; background: var(--outfield-tint); color: var(--outfield-deep); font-weight: 700; font-size: 0.875rem; display: inline-grid; place-items: center; }
+.footer-grid { display: grid; grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); gap: 2rem; margin-bottom: 2rem; }
+.footer-col { display: flex; flex-direction: column; gap: 0.5rem; }
+.footer-col h4 { font-size: 0.875rem; font-weight: 700; letter-spacing: 0.04em; color: var(--ink); margin-bottom: 0.25rem; }
+.footer-col a { text-decoration: none; color: var(--ink-soft); font-size: 0.875rem; transition: color .15s; }
+.footer-col a:hover { color: var(--ink); }
+.footer { padding: 3rem clamp(1rem, 4vw, 3rem) 2.5rem; color: var(--ink-soft); font-size: .875rem; border-top: 1px solid var(--line); margin-top: 3rem; max-width: 1280px; margin-left: auto; margin-right: auto; }
+@media (max-width: 860px) { 
+  .hero { grid-template-columns: 1fr; }
+  .site-nav { display: none; }
+  .footer-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 520px) {
+  .footer-grid { grid-template-columns: 1fr; }
+}
 
 /* ---------- Auth & onboarding ---------- */
 .center-card { max-width: 520px; margin: 0 auto; padding: 2rem 1rem 4rem; }

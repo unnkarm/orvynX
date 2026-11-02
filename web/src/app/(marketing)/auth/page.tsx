@@ -8,6 +8,7 @@ import type { UserRole } from "@/lib/types";
 
 const ROLES: { id: UserRole; label: string }[] = [
   { id: "athlete", label: "Athlete" },
+  { id: "coach", label: "Coach" },
   { id: "scout", label: "Scout" },
   { id: "organization", label: "Organization" },
 ];

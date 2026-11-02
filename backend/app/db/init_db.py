@@ -12,7 +12,8 @@ logger = logging.getLogger(__name__)
 
 def init_db(db: Session) -> None:
     """Create tables and seed initial database state if empty."""
-    Base.metadata.create_all(bind=engine)
+    target_engine = db.get_bind() or engine
+    Base.metadata.create_all(bind=target_engine)
 
     # 1. Seed Demo Users if not present
     if not db.query(User).filter(User.email == "aarav@orvyn.com").first():

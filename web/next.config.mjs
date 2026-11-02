@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  output: "standalone",
+  output: process.env.OUTPUT_STANDALONE === "true" ? "standalone" : undefined,
   reactStrictMode: true,
 };
 
