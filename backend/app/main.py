@@ -8,6 +8,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.db.init_db import init_db
+from app.models.user import User
 
 
 @asynccontextmanager
@@ -17,12 +18,13 @@ async def lifespan(app: FastAPI):
     try:
         db = SessionLocal()
         try:
-            init_db(db)
+            if not db.query(User).first():
+                init_db(db)
         finally:
             db.close()
     except Exception as e:
         import logging
-        logging.getLogger(__name__).warning(f"Database init during startup: {e}")
+        logging.getLogger(__name__).warning(f"Database check during startup: {e}")
     yield
     # Shutdown logic (if any)
 
