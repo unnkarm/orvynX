@@ -158,8 +158,11 @@ def _format_athlete_response(a: AthleteProfile, current_user: Optional[User] = N
                 "team": c.team,
                 "kind": c.kind,
                 "role_in_team": c.role_in_team,
+                "roleInTeam": c.role_in_team,
                 "from_year": c.from_year,
+                "from": c.from_year,
                 "to_year": c.to_year,
+                "to": c.to_year,
                 "note": c.note,
                 "created_at": c.created_at,
             }
@@ -175,6 +178,7 @@ def _format_athlete_response(a: AthleteProfile, current_user: Optional[User] = N
                 "issuer": ach.issuer,
                 "verified": ach.verified,
                 "certificate_url": ach.certificate_url,
+                "certificateUrl": ach.certificate_url,
                 "created_at": ach.created_at,
             }
             for ach in a.achievements

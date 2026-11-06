@@ -68,30 +68,68 @@ export default function Onboarding() {
     } else {
       try {
         let athleteName = "New Athlete";
+        let token = "";
         try {
           const raw = localStorage.getItem("orvyn.session");
-          if (raw) athleteName = JSON.parse(raw).name || athleteName;
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            athleteName = parsed.name || athleteName;
+            token = parsed.token || "";
+          }
+          if (!token) {
+            token = localStorage.getItem("orvyn.token") || "";
+          }
         } catch {}
+
         const slug = athleteName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
         const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-        await fetch(`${base}/api/v1/athletes`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            slug,
-            name: athleteName,
-            age: Number(f.age) || 18,
-            ageCategory: f.ageCategory,
-            location: f.location,
-            role: f.role,
-            battingStyle: f.battingStyle,
-            bowlingStyle: f.bowlingStyle,
-            level: f.level || "Club",
-            teams: f.team ? [f.team] : [],
-            tournaments: f.tournaments ? f.tournaments.split(",").map((t) => t.trim()) : [],
-          }),
+        const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
+        const payload = {
+          slug,
+          name: athleteName,
+          age: Number(f.age) || 18,
+          ageCategory: f.ageCategory,
+          location: f.location,
+          role: f.role,
+          battingStyle: f.battingStyle,
+          bowlingStyle: f.bowlingStyle,
+          level: f.level || "Club",
+          currentTeam: f.team || undefined,
+          teams: f.team ? [f.team] : [],
+          tournaments: f.tournaments ? f.tournaments.split(",").map((t) => t.trim()) : [],
+        };
+
+        // Try updating existing profile via /me first
+        let res = await fetch(`${base}/api/v1/athletes/me`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", ...authHeaders },
+          body: JSON.stringify(payload),
         });
-      } catch {}
+
+        // If not found, create new profile via POST
+        if (!res.ok) {
+          res = await fetch(`${base}/api/v1/athletes`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...authHeaders },
+            body: JSON.stringify(payload),
+          });
+        }
+
+        if (res.ok) {
+          const savedData = await res.json();
+          try {
+            const raw = localStorage.getItem("orvyn.session");
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              parsed.slug = savedData.slug;
+              localStorage.setItem("orvyn.session", JSON.stringify(parsed));
+            }
+          } catch {}
+        }
+      } catch (err) {
+        console.warn("Onboarding save warning:", err);
+      }
       router.push("/profile");
     }
   }

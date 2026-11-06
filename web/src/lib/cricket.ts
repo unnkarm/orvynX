@@ -55,8 +55,13 @@ export const cricket: SportModule = {
     { key: "runs", label: "Runs" },
     { key: "battingAvg", label: "Batting average" },
     { key: "strikeRate", label: "Strike rate" },
+    { key: "highestScore", label: "Highest score" },
     { key: "wickets", label: "Wickets" },
+    { key: "bowlingAvg", label: "Bowling average" },
     { key: "economy", label: "Economy" },
+    { key: "bestBowling", label: "Best bowling" },
+    { key: "catches", label: "Catches" },
+    { key: "stumpings", label: "Stumpings" },
   ],
   analysis: {
     protocol: [

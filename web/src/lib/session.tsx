@@ -8,12 +8,16 @@ import type { UserRole } from "./types";
  * keep a token; for the prototype we only remember the chosen role and name
  * in localStorage so the navigation can adapt.
  */
-interface Session {
+export interface Session {
   role: UserRole;
   name: string;
+  token?: string;
+  slug?: string;
+  userId?: number;
+  email?: string;
 }
 
-interface SessionCtx {
+export interface SessionCtx {
   session: Session | null;
   ready: boolean;
   signIn: (s: Session) => void;
@@ -47,6 +51,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession(s);
     try {
       localStorage.setItem(KEY, JSON.stringify(s));
+      if (s.token) {
+        localStorage.setItem("orvyn.token", s.token);
+      }
     } catch {
       /* ignore */
     }
@@ -56,6 +63,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setSession(null);
     try {
       localStorage.removeItem(KEY);
+      localStorage.removeItem("orvyn.token");
     } catch {
       /* ignore */
     }

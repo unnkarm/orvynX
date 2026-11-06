@@ -47,7 +47,14 @@ function AuthForm() {
 
       if (res.ok) {
         const data = await res.json();
-        signIn({ role: data.role || role, name: data.name || name.trim() || email.split("@")[0] });
+        signIn({
+          role: data.role || role,
+          name: data.name || name.trim() || email.split("@")[0],
+          token: data.access_token,
+          slug: data.slug,
+          userId: data.user_id,
+          email: email,
+        });
         if (data.access_token) {
           try { localStorage.setItem("orvyn.token", data.access_token); } catch {}
         }
