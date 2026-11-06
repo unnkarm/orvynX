@@ -46,13 +46,13 @@ export default function Dashboard() {
   }, []);
 
   const role = session?.role ?? "athlete";
-  const displayName = session?.name || (role === "athlete" ? currentAthlete.name : "Member");
+  const displayName = session?.name || (role === "athlete" ? "Athlete" : "Member");
 
   // Athlete Dashboard Calculation
   const doneCount = athleteChecklist.filter((c) => c.done).length;
   const pct = Math.round((doneCount / athleteChecklist.length) * 100);
   const nextOps = liveOpps
-    .filter((o) => o.reviewed && o.ageCategories.includes(currentAthlete.ageCategory))
+    .filter((o) => o.reviewed)
     .sort((a, b) => a.deadline.localeCompare(b.deadline))
     .slice(0, 3);
 
@@ -310,12 +310,12 @@ export default function Dashboard() {
             <div className="row" style={{ marginTop: "1rem" }}>
               <Link className="btn small seam" href="/studio">Upload footage</Link>
               <Link className="btn small secondary" href="/profile">Edit profile</Link>
-              <Link className="btn small secondary" href={`/athletes/${currentAthlete.slug}`}>View public CV</Link>
+              <Link className="btn small secondary" href={session?.slug ? `/athletes/${session.slug}` : "/profile"}>View public CV</Link>
             </div>
           </section>
 
           <section className="panel" aria-labelledby="ops">
-            <h2 id="ops">Opportunities for {currentAthlete.ageCategory}</h2>
+            <h2 id="ops">Recommended Opportunities</h2>
             <div className="stack">
               {nextOps.map((o) => (
                 <div key={o.id}>
