@@ -25,9 +25,22 @@ def is_postgres_reachable(url: str) -> bool:
         return False
 
 
+import os
+
+# Deterministically find orvyn.db
+_backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+_sqlite_file = os.path.join(_backend_dir, "orvyn.db")
+if not os.path.exists(_sqlite_file):
+    # Try parent directory
+    _parent_sqlite = os.path.abspath(os.path.join(_backend_dir, "..", "orvyn.db"))
+    if os.path.exists(_parent_sqlite):
+        _sqlite_file = _parent_sqlite
+
+_sqlite_url = f"sqlite:///{_sqlite_file.replace(os.sep, '/')}"
+
 connect_args = {}
 if settings.DATABASE_URL.startswith("sqlite"):
-    connect_args = {"check_same_thread": False}
+    connect_args = {"check_same_thread": False, "timeout": 30}
     engine = create_engine(
         settings.DATABASE_URL,
         pool_pre_ping=True,
@@ -43,16 +56,16 @@ elif is_postgres_reachable(settings.DATABASE_URL):
     except Exception as e:
         logger.warning(f"Could not connect to database {settings.DATABASE_URL}: {e}. Falling back to SQLite.")
         engine = create_engine(
-            "sqlite:///./orvyn.db",
+            _sqlite_url,
             pool_pre_ping=True,
-            connect_args={"check_same_thread": False},
+            connect_args={"check_same_thread": False, "timeout": 30},
         )
 else:
-    logger.info("PostgreSQL unreachable on host/port. Using local SQLite database (sqlite:///./orvyn.db).")
+    logger.info(f"PostgreSQL unreachable on host/port. Using local SQLite database ({_sqlite_url}).")
     engine = create_engine(
-        "sqlite:///./orvyn.db",
+        _sqlite_url,
         pool_pre_ping=True,
-        connect_args={"check_same_thread": False},
+        connect_args={"check_same_thread": False, "timeout": 30},
     )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

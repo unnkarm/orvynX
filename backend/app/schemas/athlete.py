@@ -45,10 +45,10 @@ class CareerEntrySchema(BaseModel):
 
     id: Optional[int] = None
     team: str
-    kind: str  # Club, Academy, School, District, State, University, National
+    kind: str = "Club"  # Club, Academy, School, District, State, University, National
     role_in_team: Optional[str] = Field(None, validation_alias=AliasChoices("role_in_team", "roleInTeam"))
-    from_year: int = Field(..., validation_alias=AliasChoices("from_year", "from"))
-    to_year: Union[int, str] = Field(..., validation_alias=AliasChoices("to_year", "to"))
+    from_year: Optional[int] = Field(None, validation_alias=AliasChoices("from_year", "from"))
+    to_year: Optional[Union[int, str]] = Field(None, validation_alias=AliasChoices("to_year", "to"))
     note: Optional[str] = None
     created_at: Optional[Any] = None
 
@@ -102,19 +102,19 @@ class AthleteMediaCreate(BaseModel):
 class AthleteStatsSchema(BaseModel):
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
 
-    matches: int = 0
-    runs: int = 0
-    battingAvg: float = Field(default=0.0, validation_alias=AliasChoices("battingAvg", "batting_avg"))
-    strikeRate: float = Field(default=0.0, validation_alias=AliasChoices("strikeRate", "strike_rate"))
+    matches: Optional[int] = 0
+    runs: Optional[int] = 0
+    battingAvg: Optional[float] = Field(default=0.0, validation_alias=AliasChoices("battingAvg", "batting_avg"))
+    strikeRate: Optional[float] = Field(default=0.0, validation_alias=AliasChoices("strikeRate", "strike_rate"))
     highestScore: Optional[str] = Field(default=None, validation_alias=AliasChoices("highestScore", "highest_score"))
-    wickets: int = 0
-    bowlingAvg: float = Field(default=0.0, validation_alias=AliasChoices("bowlingAvg", "bowling_avg"))
-    economy: float = 0.0
+    wickets: Optional[int] = 0
+    bowlingAvg: Optional[float] = Field(default=0.0, validation_alias=AliasChoices("bowlingAvg", "bowling_avg"))
+    economy: Optional[float] = 0.0
     bestBowling: Optional[str] = Field(default=None, validation_alias=AliasChoices("bestBowling", "best_bowling"))
-    catches: int = 0
-    stumpings: int = 0
+    catches: Optional[int] = 0
+    stumpings: Optional[int] = 0
     statsSource: Optional[str] = Field(default="Self-reported", validation_alias=AliasChoices("statsSource", "stats_source"))
-    statsVerified: bool = Field(default=False, validation_alias=AliasChoices("statsVerified", "stats_verified"))
+    statsVerified: Optional[bool] = Field(default=False, validation_alias=AliasChoices("statsVerified", "stats_verified"))
 
 
 class AthleteStatsUpdate(BaseModel):
@@ -139,32 +139,32 @@ class AthleteBase(BaseModel):
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
 
     slug: str
-    name: str
+    name: str = ""
     avatarUrl: Optional[str] = Field(None, validation_alias=AliasChoices("avatarUrl", "avatar_url"))
-    location: str
+    location: str = ""
     dateOfBirth: Optional[str] = Field(None, validation_alias=AliasChoices("dateOfBirth", "date_of_birth"))
-    age: int = 18
-    ageCategory: str = Field("Under 19", validation_alias=AliasChoices("ageCategory", "age_category"))
+    age: Optional[int] = 18
+    ageCategory: Optional[str] = Field("Under 19", validation_alias=AliasChoices("ageCategory", "age_category"))
     gender: Optional[str] = None
-    showAge: bool = Field(True, validation_alias=AliasChoices("showAge", "show_age"))
-    showDob: bool = Field(False, validation_alias=AliasChoices("showDob", "show_dob"))
-    visibility: str = "public"  # public, scouts_only, private
-    bio: str = ""
-    primarySport: str = Field("Cricket", validation_alias=AliasChoices("primarySport", "primary_sport"))
-    level: str = "Club"
+    showAge: Optional[bool] = Field(True, validation_alias=AliasChoices("showAge", "show_age"))
+    showDob: Optional[bool] = Field(False, validation_alias=AliasChoices("showDob", "show_dob"))
+    visibility: Optional[str] = "public"  # public, scouts_only, private
+    bio: Optional[str] = ""
+    primarySport: Optional[str] = Field("Cricket", validation_alias=AliasChoices("primarySport", "primary_sport"))
+    level: Optional[str] = "Club"
     currentTeam: Optional[str] = Field(None, validation_alias=AliasChoices("currentTeam", "current_team"))
-    teams: List[str] = []
-    tournaments: List[str] = []
+    teams: Optional[List[str]] = []
+    tournaments: Optional[List[str]] = []
     
     # Cricket Sporting Identity
-    role: str = "Batter"
-    battingStyle: str = Field("Right-hand bat", validation_alias=AliasChoices("battingStyle", "batting_style"))
-    bowlingStyle: str = Field("Does not bowl", validation_alias=AliasChoices("bowlingStyle", "bowling_style"))
-    primaryFormat: str = Field("T20", validation_alias=AliasChoices("primaryFormat", "primary_format"))
-    yearsOfExperience: int = Field(0, validation_alias=AliasChoices("yearsOfExperience", "years_of_experience"))
+    role: Optional[str] = "Batter"
+    battingStyle: Optional[str] = Field("Right-hand bat", validation_alias=AliasChoices("battingStyle", "batting_style"))
+    bowlingStyle: Optional[str] = Field("Does not bowl", validation_alias=AliasChoices("bowlingStyle", "bowling_style"))
+    primaryFormat: Optional[str] = Field("T20", validation_alias=AliasChoices("primaryFormat", "primary_format"))
+    yearsOfExperience: Optional[int] = Field(0, validation_alias=AliasChoices("yearsOfExperience", "years_of_experience"))
     preferredPosition: Optional[str] = Field(None, validation_alias=AliasChoices("preferredPosition", "preferred_position"))
 
-    followers: int = 0
+    followers: Optional[int] = 0
 
 
 class AthleteCreate(AthleteBase):
@@ -205,10 +205,10 @@ class AthleteUpdate(BaseModel):
 class AthleteResponse(AthleteBase):
     id: int
     userId: Optional[int] = Field(None, validation_alias=AliasChoices("userId", "user_id"))
-    stats: AthleteStatsSchema
-    career: List[CareerEntrySchema] = []
-    achievements: List[AchievementSchema] = []
-    media: List[AthleteMediaSchema] = []
-    analyses: List[dict] = []
-    completionPercentage: int = 0
-    isOwner: bool = False
+    stats: Optional[AthleteStatsSchema] = None
+    career: Optional[List[CareerEntrySchema]] = []
+    achievements: Optional[List[AchievementSchema]] = []
+    media: Optional[List[AthleteMediaSchema]] = []
+    analyses: Optional[List[dict]] = []
+    completionPercentage: Optional[int] = 0
+    isOwner: Optional[bool] = False

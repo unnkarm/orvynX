@@ -14,11 +14,15 @@ from app.db.init_db import init_db
 async def lifespan(app: FastAPI):
     # Startup: ensure upload directory exists and database is initialized with initial seed
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
-    db = SessionLocal()
     try:
-        init_db(db)
-    finally:
-        db.close()
+        db = SessionLocal()
+        try:
+            init_db(db)
+        finally:
+            db.close()
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(f"Database init during startup: {e}")
     yield
     # Shutdown logic (if any)
 

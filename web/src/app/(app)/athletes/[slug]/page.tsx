@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, use } from "react";
-import { notFound } from "next/navigation";
+import Link from "next/link";
 import ProfileView from "@/components/ProfileView";
 import { api } from "@/lib/api";
 import type { Athlete } from "@/lib/types";
@@ -52,7 +52,22 @@ export default function PublicProfile({ params }: PublicProfileProps) {
   }, [slug]);
 
   if (is404) {
-    notFound();
+    return (
+      <div
+        className="panel stack"
+        style={{ maxWidth: 540, margin: "3rem auto", textAlign: "center", padding: "2.5rem 1.5rem" }}
+      >
+        <h2>Athlete Profile Not Found</h2>
+        <p className="muted" style={{ marginTop: ".5rem" }}>
+          No public athlete profile exists at &ldquo;@{slug}&rdquo;. It may have been removed or set to private.
+        </p>
+        <div className="row" style={{ justifyContent: "center", marginTop: "1.25rem" }}>
+          <Link href="/discover" className="btn seam">
+            Discover Athletes
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   if (loading) {
