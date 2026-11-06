@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { activeSport } from "@/lib/cricket";
 import type { AgeCategory, PlayingLevel } from "@/lib/types";
+import Logo from "@/components/Logo";
 
 const AGE_CATS: AgeCategory[] = ["Under 14", "Under 16", "Under 19", "Under 23", "Senior"];
 const LEVELS: PlayingLevel[] = ["School", "Club", "District", "State", "Academy", "Professional"];
@@ -96,6 +98,9 @@ export default function Onboarding() {
 
   return (
     <div className="center-card">
+      <Link href="/" className="brand" aria-label="Orvyn home" style={{ textDecoration: "none", marginBottom: "1.5rem", display: "inline-block" }}>
+        <Logo variant="light" height={34} priority />
+      </Link>
       <h1 style={{ fontSize: "2rem", marginBottom: ".4rem" }}>Set up your {activeSport.name.toLowerCase()} profile</h1>
       <p className="muted" style={{ marginBottom: "1.25rem" }}>
         Step {step + 1} of 3. You can change all of this later.

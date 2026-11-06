@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useSession } from "@/lib/session";
 import { activeSport } from "@/lib/cricket";
 import type { UserRole } from "@/lib/types";
+import Logo from "./Logo";
 
 const icon = (d: string) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -43,9 +44,8 @@ export default function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="shell">
       <aside className="sidebar">
-        <Link href="/" className="brand" aria-label="Orvyn home">
-          <b>Orvyn</b>
-          <small>{activeSport.name} MVP</small>
+        <Link href="/" className="brand" aria-label="Orvyn home" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
+          <Logo variant="dark" height={26} priority />
         </Link>
         <nav className="nav" aria-label="Main">
           {items.map((n) => {

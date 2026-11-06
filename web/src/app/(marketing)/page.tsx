@@ -1,13 +1,13 @@
 import Link from "next/link";
 import PoseFigure from "@/components/PoseFigure";
+import Logo from "@/components/Logo";
 
 export default function Landing() {
   return (
     <>
       <header className="site-head">
-        <Link href="/" className="brand" aria-label="Orvyn home">
-          <b>Orvyn</b>
-          <small>Talent. Evidence. Opportunity.</small>
+        <Link href="/" className="brand" aria-label="Orvyn home" style={{ textDecoration: "none" }}>
+          <Logo variant="light" height={34} priority />
         </Link>
         <nav className="site-nav" aria-label="Landing navigation">
           <a href="#platform">Platform</a>
@@ -237,10 +237,10 @@ export default function Landing() {
       <footer className="footer">
         <div className="footer-grid">
           <div className="footer-col">
-            <Link href="/" className="brand" style={{ color: "var(--outfield-deep)" }}>
-              <b>Orvyn</b>
+            <Link href="/" className="brand" aria-label="Orvyn home" style={{ textDecoration: "none", marginBottom: ".6rem" }}>
+              <Logo variant="light" height={30} />
             </Link>
-            <p className="muted small" style={{ marginTop: ".35rem", maxWidth: "34ch" }}>
+            <p className="muted small" style={{ maxWidth: "34ch" }}>
               Talent. Evidence. Opportunity. An intelligent platform connecting sporting identity, performance evidence, and career pathways.
             </p>
           </div>

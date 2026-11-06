@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "@/lib/session";
 import type { UserRole } from "@/lib/types";
+import Logo from "@/components/Logo";
 
 const ROLES: { id: UserRole; label: string }[] = [
   { id: "athlete", label: "Athlete" },
@@ -69,8 +70,8 @@ function AuthForm() {
 
   return (
     <div className="center-card">
-      <Link href="/" className="brand" style={{ color: "var(--outfield-deep)", marginBottom: "1.5rem" }}>
-        <b>Orvyn</b>
+      <Link href="/" className="brand" aria-label="Orvyn home" style={{ textDecoration: "none", marginBottom: "1.5rem", display: "inline-block" }}>
+        <Logo variant="light" height={36} priority />
       </Link>
       <h1 style={{ fontSize: "2rem", marginBottom: "1.25rem" }}>
         {mode === "signup" ? "Create your account" : "Sign in"}
