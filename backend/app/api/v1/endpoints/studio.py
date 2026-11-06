@@ -5,8 +5,10 @@ from typing import Any, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
+from app.api.deps import get_current_user_optional, get_db
 from app.models.analysis import VideoAnalysis
+from app.models.athlete import AthleteProfile
+from app.models.user import User
 from app.schemas.analysis import AnalysisResponse, PoseAnalysisRequest
 from app.services.cloudinary_service import cloudinary_service
 from app.services.ml_service import ml_service
@@ -33,6 +35,8 @@ async def analyze_video(
     file: Optional[UploadFile] = File(None),
     clip_name: Optional[str] = Form("Batting net session"),
     athlete_id: Optional[int] = Form(None),
+    athlete_slug: Optional[str] = Form(None),
+    current_user: Optional[User] = Depends(get_current_user_optional),
     db: Session = Depends(get_db),
 ) -> Any:
     """
@@ -40,6 +44,13 @@ async def analyze_video(
     Extracts frames using OpenCV, predicts joint landmarks with MediaPipe,
     calculates biomechanical consistency indicators, and detects outliers using Scikit-Learn.
     """
+    if athlete_id is None:
+        if athlete_slug:
+            ath = db.query(AthleteProfile).filter(AthleteProfile.slug == athlete_slug).first()
+            if ath:
+                athlete_id = ath.id
+        elif current_user and current_user.athlete_profile:
+            athlete_id = current_user.athlete_profile.id
     video_url = None
     local_temp_path = None
 

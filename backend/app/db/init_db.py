@@ -1,8 +1,9 @@
 import logging
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from app.core.database import Base, engine
 from app.core.security import get_password_hash
-from app.models.athlete import Achievement, AthleteProfile, CareerEntry
+from app.models.athlete import Achievement, AthleteMedia, AthleteProfile, CareerEntry
 from app.models.opportunity import Application, Opportunity
 from app.models.post import Post
 from app.models.user import User
@@ -10,10 +11,80 @@ from app.models.user import User
 logger = logging.getLogger(__name__)
 
 
+def _upgrade_schema(bind_engine) -> None:
+    """Safely apply schema additions to existing SQLite / Postgres tables."""
+    try:
+        inspector = inspect(bind_engine)
+        tables = inspector.get_table_names()
+
+        with bind_engine.connect() as conn:
+            if "athletes" in tables:
+                existing_cols = {col["name"] for col in inspector.get_columns("athletes")}
+                new_cols = [
+                    ("gender", "VARCHAR(50)"),
+                    ("date_of_birth", "VARCHAR(50)"),
+                    ("primary_sport", "VARCHAR(50) DEFAULT 'Cricket'"),
+                    ("current_team", "VARCHAR(255)"),
+                    ("visibility", "VARCHAR(50) DEFAULT 'public'"),
+                    ("show_age", "BOOLEAN DEFAULT 1"),
+                    ("show_dob", "BOOLEAN DEFAULT 0"),
+                    ("primary_format", "VARCHAR(50) DEFAULT 'T20'"),
+                    ("years_of_experience", "INTEGER DEFAULT 0"),
+                    ("preferred_position", "VARCHAR(100)"),
+                    ("highest_score", "VARCHAR(50)"),
+                    ("bowling_avg", "FLOAT DEFAULT 0.0"),
+                    ("best_bowling", "VARCHAR(50)"),
+                    ("catches", "INTEGER DEFAULT 0"),
+                    ("stumpings", "INTEGER DEFAULT 0"),
+                    ("stats_source", "VARCHAR(255) DEFAULT 'Self-reported'"),
+                    ("stats_verified", "BOOLEAN DEFAULT 0"),
+                    ("updated_at", "DATETIME"),
+                ]
+                for col_name, col_type in new_cols:
+                    if col_name not in existing_cols:
+                        try:
+                            conn.execute(text(f"ALTER TABLE athletes ADD COLUMN {col_name} {col_type}"))
+                            conn.commit()
+                        except Exception as e:
+                            logger.debug(f"Column {col_name} addition skipped: {e}")
+
+            if "achievements" in tables:
+                existing_cols = {col["name"] for col in inspector.get_columns("achievements")}
+                new_cols = [
+                    ("description", "TEXT"),
+                    ("category", "VARCHAR(50) DEFAULT 'Tournament participation'"),
+                    ("created_at", "DATETIME"),
+                ]
+                for col_name, col_type in new_cols:
+                    if col_name not in existing_cols:
+                        try:
+                            conn.execute(text(f"ALTER TABLE achievements ADD COLUMN {col_name} {col_type}"))
+                            conn.commit()
+                        except Exception as e:
+                            logger.debug(f"Column {col_name} addition skipped: {e}")
+
+            if "career_entries" in tables:
+                existing_cols = {col["name"] for col in inspector.get_columns("career_entries")}
+                new_cols = [
+                    ("role_in_team", "VARCHAR(100)"),
+                    ("created_at", "DATETIME"),
+                ]
+                for col_name, col_type in new_cols:
+                    if col_name not in existing_cols:
+                        try:
+                            conn.execute(text(f"ALTER TABLE career_entries ADD COLUMN {col_name} {col_type}"))
+                            conn.commit()
+                        except Exception as e:
+                            logger.debug(f"Column {col_name} addition skipped: {e}")
+    except Exception as err:
+        logger.warning(f"Schema upgrade inspection encountered error: {err}")
+
+
 def init_db(db: Session) -> None:
     """Create tables and seed initial database state if empty."""
     target_engine = db.get_bind() or engine
     Base.metadata.create_all(bind=target_engine)
+    _upgrade_schema(target_engine)
 
     # 1. Seed Demo Users if not present
     if not db.query(User).filter(User.email == "aarav@orvyn.com").first():

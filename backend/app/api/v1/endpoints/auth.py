@@ -71,11 +71,14 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
         role=user.role,
         name=user.name,
     )
+    athlete_slug = user.athlete_profile.slug if user.athlete_profile else None
     return {
         "access_token": token,
         "token_type": "bearer",
         "role": user.role,
         "name": user.name,
+        "slug": athlete_slug,
+        "user_id": user.id,
     }
 
 
@@ -99,11 +102,14 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)) -> Any:
         role=user.role,
         name=user.name,
     )
+    athlete_slug = user.athlete_profile.slug if user.athlete_profile else None
     return {
         "access_token": token,
         "token_type": "bearer",
         "role": user.role,
         "name": user.name,
+        "slug": athlete_slug,
+        "user_id": user.id,
     }
 
 
@@ -128,11 +134,14 @@ def login_for_access_token(
         role=user.role,
         name=user.name,
     )
+    athlete_slug = user.athlete_profile.slug if user.athlete_profile else None
     return {
         "access_token": token,
         "token_type": "bearer",
         "role": user.role,
         "name": user.name,
+        "slug": athlete_slug,
+        "user_id": user.id,
     }
 
 

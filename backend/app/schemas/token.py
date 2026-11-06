@@ -7,6 +7,8 @@ class Token(BaseModel):
     token_type: str = "bearer"
     role: str
     name: str
+    slug: Optional[str] = None
+    user_id: Optional[int] = None
 
 
 class TokenPayload(BaseModel):

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy.orm import relationship
 from app.core.database import Base
 
 
@@ -19,3 +20,5 @@ class VideoAnalysis(Base):
     ml_insights = Column(JSON, default=dict) # ML outlier flags & consistency scores
     
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+
+    athlete = relationship("AthleteProfile", back_populates="analyses")
