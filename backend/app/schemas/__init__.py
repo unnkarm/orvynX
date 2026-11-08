@@ -16,7 +16,15 @@ from app.schemas.opportunity import (
     ApplicationResponse,
     ApplicationStatusUpdate,
 )
-from app.schemas.post import PostCreate, PostResponse, LikeToggleResponse
+from app.schemas.post import (
+    ActivityResponse,
+    CommentCreate,
+    CommentResponse,
+    FollowResponse,
+    PostCreate,
+    PostResponse,
+    LikeToggleResponse,
+)
 from app.schemas.analysis import (
     DeliveryReadingSchema,
     AnalysisSummarySchema,
@@ -65,6 +73,10 @@ __all__ = [
     "PostCreate",
     "PostResponse",
     "LikeToggleResponse",
+    "CommentCreate",
+    "CommentResponse",
+    "FollowResponse",
+    "ActivityResponse",
     "DeliveryReadingSchema",
     "AnalysisSummarySchema",
     "AnalysisResponse",

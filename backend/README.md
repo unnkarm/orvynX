@@ -32,7 +32,7 @@ backend/
 │   │       │   ├── auth.py             # Register, login, JWT token, me
 │   │       │   ├── athletes.py         # Discover, filter, search, profile, career, achievements
 │   │       │   ├── opportunities.py    # Listings, apply, applicants, shortlist/decline
-│   │       │   ├── community.py        # Social feed, posts, likes
+│   │       │   ├── community.py        # Athlete posts/media, feeds, likes, comments, follows, activity
 │   │       │   ├── studio.py           # Batting video analysis, MediaPipe pose, ML metrics
 │   │       │   └── media.py            # Cloudinary media uploads
 │   │       └── router.py               # Aggregated API router
@@ -47,7 +47,7 @@ backend/
 │   │   ├── user.py                     # User table
 │   │   ├── athlete.py                  # AthleteProfile, CareerEntry, Achievement
 │   │   ├── opportunity.py              # Opportunity, Application
-│   │   ├── post.py                     # Post, PostLike
+│   │   ├── post.py                     # Posts, likes, comments, follows, activity
 │   │   └── analysis.py                 # VideoAnalysis records
 │   ├── schemas/                        # Pydantic request/response schemas
 │   │   ├── user.py, token.py, athlete.py, opportunity.py, post.py, analysis.py
@@ -59,13 +59,14 @@ backend/
 ├── alembic/
 │   ├── env.py                          # Alembic migration environment
 │   └── versions/
-│       └── 0001_initial_schema.py      # Initial schema migration
+│       ├── 0001_initial_schema.py      # Initial schema migration
+│       └── 0002_athlete_network.py     # Comments, follows, activity tables
 ├── tests/                              # Pytest test suite
 │   ├── conftest.py                     # TestClient, SQLite memory DB fixtures
 │   ├── test_auth.py                    # JWT authentication tests
 │   ├── test_athletes.py                # Athlete listing, search, filtering tests
 │   ├── test_opportunities.py           # Opportunities & applications tests
-│   ├── test_community.py               # Feed & post like tests
+│   ├── test_community.py               # Feed, posts, comments, follows and activity tests
 │   ├── test_studio_and_ai.py           # Computer vision & posture calculation tests
 │   ├── test_ml.py                      # Scikit-learn outlier & clustering tests
 │   └── test_media.py                   # Cloudinary & fallback storage tests
@@ -78,6 +79,10 @@ backend/
 ```
 
 ---
+
+### Athlete Network API
+
+The community API is under `/api/v1/community`. Athletes can create posts and upload match photos or training clips after signing in. The feed supports a public `GET /posts` timeline and an authenticated `GET /feed` timeline containing the current athlete's posts and followed athletes' posts. Authenticated endpoints support likes, comments, follow/unfollow, followed-athlete lists, and activity history. Media uploads accept JPG, JPEG, PNG, WebP, MP4, and MOV up to 25 MB.
 
 ## 🚀 Getting Started
 

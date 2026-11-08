@@ -6,10 +6,38 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 class PostCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    authorSlug: str = Field(..., validation_alias=AliasChoices("authorSlug", "author_slug"))
+    authorSlug: Optional[str] = Field(default=None, validation_alias=AliasChoices("authorSlug", "author_slug"))
     kind: str  # Match highlight, Training update, Milestone, Update
-    body: str
+    body: str = Field(default="", max_length=3000)
     media_url: Optional[str] = None
+
+
+class CommentCreate(BaseModel):
+    body: str = Field(..., min_length=1, max_length=1000)
+
+
+class CommentResponse(BaseModel):
+    id: str
+    post_id: str
+    athlete_slug: str
+    athlete_name: str
+    body: str
+    created_at: datetime
+
+
+class FollowResponse(BaseModel):
+    followed: bool
+    athlete_slug: str
+    followers_count: int
+
+
+class ActivityResponse(BaseModel):
+    id: str
+    athlete_slug: str
+    activity_type: str
+    target_id: Optional[str] = None
+    summary: str
+    created_at: datetime
 
 
 class PostResponse(BaseModel):

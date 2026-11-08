@@ -26,7 +26,7 @@ ORVYN addresses this gap through four interconnected pillars:
 |---|---|
 | Authentication | Secure registration and login |
 | Athlete Profiles | Sport-specific profiles and achievements |
-| Social Network | Posts, connections, likes, and comments |
+| Social Network | Athlete-owned match and training posts with photo/video media, all/following feeds, likes, comments, follows, and an activity timeline |
 | Performance Studio | Video-based performance analysis |
 | Athlete Discovery | Search and filter athletes |
 | Opportunities | Explore trials, sponsorships, and recruitment |

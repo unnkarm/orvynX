@@ -1,4 +1,4 @@
-export type UserRole = "athlete" | "coach" | "scout" | "organization";
+export type UserRole = "athlete" | "coach" | "scout" | "organization" | "admin";
 
 export type PlayingLevel =
   | "Amateur"
@@ -141,6 +141,79 @@ export interface Opportunity {
   ageCategories: AgeCategory[];
   summary: string;
   reviewed: boolean; // sponsorships are manually reviewed in the MVP
+  created_by_user_id?: number | null;
+  organization_id?: number | null;
+}
+
+export interface ApplicationRecord {
+  id: number;
+  slug: string;
+  listingId: string;
+  opportunity_title?: string;
+  status: "New" | "Shortlisted" | "Declined" | string;
+  applied_at?: string;
+}
+
+export interface ScoutProfile {
+  id: number;
+  user_id: number;
+  name?: string;
+  email?: string;
+  designation: string;
+  organization?: string;
+  sports_covered: string[];
+  location: string;
+  experience_years: number;
+  accreditations?: string;
+  bio?: string;
+}
+
+export interface ScoutShortlistItem {
+  id: number;
+  scout_user_id: number;
+  athlete_slug: string;
+  notes?: string;
+  created_at?: string;
+  athlete?: Athlete;
+}
+
+export interface ContactRequest {
+  id: number;
+  sender_user_id: number;
+  sender_name?: string;
+  sender_organization?: string;
+  athlete_slug: string;
+  subject: string;
+  message: string;
+  status: "Pending" | "Accepted" | "Declined";
+  created_at?: string;
+}
+
+export interface OrganizationProfile {
+  id: number;
+  user_id: number;
+  name: string;
+  org_type: string;
+  sports_supported: string[];
+  location: string;
+  contact_person?: string;
+  contact_email?: string;
+  contact_phone?: string;
+  website?: string;
+  verification_status: "Verified" | "Pending Verification" | "Suspended" | string;
+  about?: string;
+  staff_count?: number;
+  opportunities_count?: number;
+}
+
+export interface StaffMember {
+  id: number;
+  organization_id: number;
+  user_id: number;
+  name?: string;
+  email?: string;
+  role_in_org: "admin" | "recruiter" | "coach" | "staff" | string;
+  created_at?: string;
 }
 
 export type PostKind = "Match highlight" | "Training update" | "Milestone" | "Update";
@@ -154,4 +227,5 @@ export interface Post {
   likes: number;
   comments: number;
   shares: number;
+  media_url?: string | null;
 }

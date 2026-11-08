@@ -9,8 +9,7 @@ import Logo from "@/components/Logo";
 
 const ROLES: { id: UserRole; label: string }[] = [
   { id: "athlete", label: "Athlete" },
-  { id: "coach", label: "Coach" },
-  { id: "scout", label: "Scout" },
+  { id: "scout", label: "Scout / Coach" },
   { id: "organization", label: "Organization" },
 ];
 
@@ -24,6 +23,7 @@ function AuthForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -31,6 +31,7 @@ function AuthForm() {
     if (password.length < 8) return setError("Use a password with at least 8 characters.");
     if (mode === "signup" && !name.trim()) return setError("Enter your name.");
     setError("");
+    setLoading(true);
 
     try {
       const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -45,34 +46,36 @@ function AuthForm() {
         body: JSON.stringify(payload),
       });
 
-      if (res.ok) {
-        const data = await res.json();
+      const data = await res.json().catch(() => null);
+
+      if (res.ok && data?.access_token) {
         signIn({
-          role: data.role || role,
+          role: (data.role || role) as UserRole,
           name: data.name || name.trim() || email.split("@")[0],
           token: data.access_token,
           slug: data.slug,
           userId: data.user_id,
           email: email,
         });
-        if (data.access_token) {
-          try { localStorage.setItem("orvyn.token", data.access_token); } catch {}
+
+        if (mode === "signup") {
+          router.push("/onboarding");
+        } else {
+          router.push("/dashboard");
         }
-        router.push(mode === "signup" && role === "athlete" ? "/onboarding" : "/dashboard");
         return;
       } else {
-        const errJson = await res.json().catch(() => null);
-        if (errJson?.detail) {
-          setError(typeof errJson.detail === "string" ? errJson.detail : "Authentication error.");
-          return;
+        if (data?.detail) {
+          setError(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
+        } else {
+          setError(mode === "signup" ? "Could not create account. Please check your inputs." : "Incorrect email or password.");
         }
       }
     } catch {
-      // If backend is not currently running, gracefully proceed with client session
+      setError("Unable to connect to the authentication server. Please ensure the backend is running.");
+    } finally {
+      setLoading(false);
     }
-
-    signIn({ role, name: name.trim() || email.split("@")[0] });
-    router.push(mode === "signup" && role === "athlete" ? "/onboarding" : "/dashboard");
   }
 
   return (
@@ -81,28 +84,30 @@ function AuthForm() {
         <Logo variant="light" height={36} priority />
       </Link>
       <h1 style={{ fontSize: "2rem", marginBottom: "1.25rem" }}>
-        {mode === "signup" ? "Create your account" : "Sign in"}
+        {mode === "signup" ? "Create your account" : "Sign in to ORVYN"}
       </h1>
       <form className="stack" onSubmit={submit} noValidate>
-        <div className="field">
-          <span id="role-label">I am a</span>
-          <div className="seg" role="group" aria-labelledby="role-label">
-            {ROLES.map((r) => (
-              <button key={r.id} type="button" aria-pressed={role === r.id} onClick={() => setRole(r.id)}>
-                {r.label}
-              </button>
-            ))}
+        {mode === "signup" && (
+          <div className="field">
+            <span id="role-label">I am registering as an</span>
+            <div className="seg" role="group" aria-labelledby="role-label">
+              {ROLES.map((r) => (
+                <button key={r.id} type="button" aria-pressed={role === r.id} onClick={() => setRole(r.id)}>
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
         {mode === "signup" && (
           <label className="field">
             <span>{role === "organization" ? "Organization name" : "Full name"}</span>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
           </label>
         )}
         <label className="field">
-          <span>Email</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+          <span>Email address</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
         </label>
         <label className="field">
           <span>Password</span>
@@ -111,6 +116,7 @@ function AuthForm() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
+            required
           />
           {mode === "signup" && <small>At least 8 characters.</small>}
         </label>
@@ -119,8 +125,8 @@ function AuthForm() {
             {error}
           </p>
         )}
-        <button className="btn seam" type="submit">
-          {mode === "signup" ? "Create account" : "Sign in"}
+        <button className="btn seam" type="submit" disabled={loading}>
+          {loading ? "Processing..." : mode === "signup" ? "Create account" : "Sign in"}
         </button>
       </form>
       <p className="muted small" style={{ marginTop: "1rem" }}>
@@ -135,9 +141,6 @@ function AuthForm() {
         >
           {mode === "signup" ? "Sign in" : "Create an account"}
         </a>
-      </p>
-      <p className="muted small" style={{ marginTop: ".75rem" }}>
-        Prototype: any valid email and password works. No data is sent anywhere yet.
       </p>
     </div>
   );

@@ -83,7 +83,7 @@ async def upload_video_record(
         camera_angle=camera_angle or "side_on",
         is_private=is_private,
         upload_status="uploaded",
-        metadata={"clip_name": clip_name or "Batting net session", "url": upload_res.get("url")},
+        upload_metadata={"clip_name": clip_name or "Batting net session", "url": upload_res.get("url")},
     )
     db.add(video)
     db.commit()
