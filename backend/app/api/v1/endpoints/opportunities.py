@@ -73,6 +73,7 @@ def create_opportunity(
     Publish a new opportunity listing. Only authenticated organizations can publish listings.
     Sponsorships default to unreviewed until vetted.
     """
+    require_organization(current_user)
     opp_id = opp_in.id or f"op-{uuid.uuid4().hex[:6]}"
     is_sponsorship = opp_in.type.lower() == "sponsorship"
     reviewed = False if is_sponsorship else opp_in.reviewed
@@ -164,6 +165,7 @@ def apply_to_opportunity(
     Apply to an opportunity listing.
     Only authenticated athletes can apply, and they can only apply for themselves.
     """
+    require_athlete(current_user)
     opp = db.query(Opportunity).filter(Opportunity.id == id).first()
     if not opp:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Opportunity not found")
@@ -178,8 +180,8 @@ def apply_to_opportunity(
             detail="You must complete your athlete profile before applying for opportunities.",
         )
 
-    # If athlete_slug parameter was passed, verify it matches the user's own profile
-    if athlete_slug and athlete_slug != profile.slug and current_user.role != "admin":
+    # If athlete_slug parameter was passed as string, verify it matches the user's own profile
+    if isinstance(athlete_slug, str) and athlete_slug != profile.slug and current_user.role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You cannot apply on behalf of another athlete.",

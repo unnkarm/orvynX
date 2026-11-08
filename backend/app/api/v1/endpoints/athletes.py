@@ -362,9 +362,14 @@ def update_contact_request_status(
     if not current_user.athlete_profile:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Athlete profile not found")
     slug = current_user.athlete_profile.slug
-    cr = db.query(ContactRequest).filter(ContactRequest.id == request_id, ContactRequest.athlete_slug == slug).first()
+    cr = db.query(ContactRequest).filter(ContactRequest.id == request_id).first()
     if not cr:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact request not found")
+    if cr.athlete_slug != slug:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to update another athlete's contact request.",
+        )
 
     cr.status = status_update.status
     db.commit()

@@ -255,12 +255,14 @@ def remove_staff_member(
                 detail="Only organization administrators can remove staff members.",
             )
 
-    target_member = db.query(OrganizationMember).filter(
-        OrganizationMember.id == member_id,
-        OrganizationMember.organization_id == org.id,
-    ).first()
+    target_member = db.query(OrganizationMember).filter(OrganizationMember.id == member_id).first()
     if not target_member:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Staff member not found")
+    if target_member.organization_id != org.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to manage staff for another organization.",
+        )
 
     # Prevent owner from removing themselves
     if target_member.user_id == org.user_id:
