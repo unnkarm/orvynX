@@ -6,6 +6,8 @@ from app.core.security import get_password_hash
 from app.models.athlete import Achievement, AthleteMedia, AthleteProfile, CareerEntry
 from app.models.opportunity import Application, Opportunity
 from app.models.post import Post
+from app.models.scout import ContactRequest, ScoutProfile, ScoutShortlist
+from app.models.organization import OrganizationMember, OrganizationProfile
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -75,6 +77,34 @@ def _upgrade_schema(db: Session) -> None:
                 if col_name not in existing_cols:
                     try:
                         db.execute(text(f"ALTER TABLE career_entries ADD COLUMN {col_name} {col_type}"))
+                        db.commit()
+                    except Exception as e:
+                        db.rollback()
+                        logger.debug(f"Column {col_name} addition skipped: {e}")
+        if "opportunities" in tables:
+            existing_cols = {col["name"] for col in inspector.get_columns("opportunities")}
+            new_cols = [
+                ("organization_id", "INTEGER"),
+                ("created_by_user_id", "INTEGER"),
+            ]
+            for col_name, col_type in new_cols:
+                if col_name not in existing_cols:
+                    try:
+                        db.execute(text(f"ALTER TABLE opportunities ADD COLUMN {col_name} {col_type}"))
+                        db.commit()
+                    except Exception as e:
+                        db.rollback()
+                        logger.debug(f"Column {col_name} addition skipped: {e}")
+
+        if "applications" in tables:
+            existing_cols = {col["name"] for col in inspector.get_columns("applications")}
+            new_cols = [
+                ("athlete_user_id", "INTEGER"),
+            ]
+            for col_name, col_type in new_cols:
+                if col_name not in existing_cols:
+                    try:
+                        db.execute(text(f"ALTER TABLE applications ADD COLUMN {col_name} {col_type}"))
                         db.commit()
                     except Exception as e:
                         db.rollback()
@@ -451,6 +481,90 @@ def init_db(db: Session) -> None:
         ]
         for p in posts_data:
             db.add(Post(**p))
+        db.commit()
+
+    # 6. Ensure Demo Users are linked to their respective profiles and roles
+    aarav_user = db.query(User).filter(User.email == "aarav@orvyn.com").first()
+    if aarav_user:
+        aarav_profile = db.query(AthleteProfile).filter(AthleteProfile.slug == "aarav-sen").first()
+        if aarav_profile and aarav_profile.user_id != aarav_user.id:
+            aarav_profile.user_id = aarav_user.id
+            db.commit()
+
+    scout_user = db.query(User).filter(User.email == "scout@orvyn.com").first()
+    if scout_user and not db.query(ScoutProfile).filter(ScoutProfile.user_id == scout_user.id).first():
+        scout_profile = ScoutProfile(
+            user_id=scout_user.id,
+            designation="Lead Talent Scout",
+            organization="Eden Valley Academy & Talent Radar",
+            sports_covered=["Cricket"],
+            location="Kolkata, West Bengal",
+            experience_years=8,
+            accreditations="BCCI Level 2 Certified Scout",
+            bio="Specializing in emerging age-group cricket talent across Eastern and Northern India.",
+        )
+        db.add(scout_profile)
+        db.commit()
+
+    org_user = db.query(User).filter(User.email == "org@bengalcricket.org").first()
+    if org_user:
+        org_profile = db.query(OrganizationProfile).filter(OrganizationProfile.user_id == org_user.id).first()
+        if not org_profile:
+            org_profile = OrganizationProfile(
+                user_id=org_user.id,
+                name="Bengal Cricket Association",
+                org_type="State Association",
+                sports_supported=["Cricket"],
+                location="Kolkata, West Bengal",
+                contact_person="R. Mukherjee",
+                contact_email="contact@bengalcricket.org",
+                contact_phone="+91 33 2248 0411",
+                website="https://bengalcricket.org",
+                verification_status="Verified",
+                about="Governing body for cricket in West Bengal, organizing state tournaments and player pathways.",
+            )
+            db.add(org_profile)
+            db.commit()
+            db.refresh(org_profile)
+
+        # Ensure admin staff member entry exists
+        if not db.query(OrganizationMember).filter(OrganizationMember.organization_id == org_profile.id, OrganizationMember.user_id == org_user.id).first():
+            admin_member = OrganizationMember(
+                organization_id=org_profile.id,
+                user_id=org_user.id,
+                role_in_org="admin",
+            )
+            db.add(admin_member)
+            db.commit()
+
+        # Link op-1 to Bengal Cricket Association
+        op1 = db.query(Opportunity).filter(Opportunity.id == "op-1").first()
+        if op1 and not op1.created_by_user_id:
+            op1.created_by_user_id = org_user.id
+            op1.organization_id = org_profile.id
+            db.commit()
+
+    # 7. Seed Scout Shortlists & Contact Requests
+    if scout_user and db.query(ScoutShortlist).filter(ScoutShortlist.scout_user_id == scout_user.id).count() == 0:
+        db.add(ScoutShortlist(scout_user_id=scout_user.id, athlete_slug="aarav-sen", notes="Promising left-hand opener, high strike rotation."))
+        db.add(ScoutShortlist(scout_user_id=scout_user.id, athlete_slug="meera-iyer", notes="Accurate leg-spinner with great drift."))
+        db.commit()
+
+    if scout_user and db.query(ContactRequest).filter(ContactRequest.sender_user_id == scout_user.id).count() == 0:
+        db.add(ContactRequest(
+            sender_user_id=scout_user.id,
+            athlete_slug="aarav-sen",
+            subject="Eden Valley Academy Winter High-Performance Program",
+            message="We have been impressed by your performances in the Bengal U19 Cup. We would like to invite you for an evaluation session.",
+            status="Pending",
+        ))
+        db.commit()
+
+    # 8. Link application athlete_user_id
+    if aarav_user:
+        for ap in db.query(Application).filter(Application.athlete_slug == "aarav-sen").all():
+            if not ap.athlete_user_id:
+                ap.athlete_user_id = aarav_user.id
         db.commit()
 
     logger.info("Database initialized and initial seed data populated successfully.")

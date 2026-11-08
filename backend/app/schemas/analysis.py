@@ -31,6 +31,43 @@ class PoseAnalysisRequest(BaseModel):
     athlete_id: Optional[int] = None
 
 
+class VideoUploadCreate(BaseModel):
+    camera_angle: str = "side_on"
+    clip_name: Optional[str] = "Batting net session"
+    is_private: bool = True
+
+
+class VideoUploadResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+
+    id: str
+    athlete_id: int
+    original_filename: str
+    storage_reference: str
+    camera_angle: str
+    upload_status: str
+    file_size: Optional[int] = 0
+    duration: Optional[float] = 0.0
+    frame_rate: Optional[float] = 0.0
+    width: Optional[int] = 0
+    height: Optional[int] = 0
+    created_at: Optional[datetime] = None
+
+
+class PerformanceAnalysisResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+
+    id: str
+    video_id: str
+    athlete_id: int
+    processing_status: str
+    model_version: str
+    result: Optional[Dict[str, Any]] = Field(default_factory=dict)
+    landmarks: Optional[Dict[str, Any]] = Field(default_factory=dict)
+    error_message: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
 class AnalysisResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True, from_attributes=True)
 

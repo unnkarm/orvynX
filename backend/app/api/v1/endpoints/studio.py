@@ -5,16 +5,36 @@ from typing import Any, List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user_optional, get_db
-from app.models.analysis import VideoAnalysis
+from app.api.deps import get_current_user, get_current_user_optional, get_db
+from app.models.analysis import PerformanceAnalysis, VideoAnalysis, VideoUpload
 from app.models.athlete import AthleteProfile
 from app.models.user import User
-from app.schemas.analysis import AnalysisResponse, PoseAnalysisRequest
+from app.schemas.analysis import AnalysisResponse, PoseAnalysisRequest, PerformanceAnalysisResponse, VideoUploadCreate, VideoUploadResponse
 from app.services.cloudinary_service import cloudinary_service
 from app.services.ml_service import ml_service
 from app.services.vision_pipeline import vision_pipeline
 
 router = APIRouter()
+SUPPORTED_VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".avi"}
+MAX_VIDEO_BYTES = 100 * 1024 * 1024
+
+
+def _validate_video_upload(file: UploadFile, file_bytes: bytes) -> None:
+    if not file.filename:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Video filename is required.")
+
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext not in SUPPORTED_VIDEO_EXTENSIONS:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Unsupported video format. Use MP4, MOV, M4V or AVI.")
+
+    mime_type = (file.content_type or "").lower()
+    if mime_type and not mime_type.startswith("video/"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is not a valid video.")
+
+    if len(file_bytes) == 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
+    if len(file_bytes) > MAX_VIDEO_BYTES:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Video exceeds the maximum supported size of 100MB.")
 
 
 def _format_analysis_response(a: VideoAnalysis) -> dict:
@@ -28,6 +48,151 @@ def _format_analysis_response(a: VideoAnalysis) -> dict:
         "mlInsights": a.ml_insights or {},
         "created_at": a.created_at,
     }
+
+
+@router.post("/videos", response_model=VideoUploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_video_record(
+    file: UploadFile = File(...),
+    camera_angle: str = Form("side_on"),
+    clip_name: Optional[str] = Form("Batting net session"),
+    is_private: bool = Form(True),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Any:
+    """Create a persisted video upload record for the authenticated athlete."""
+    if not current_user.athlete_profile:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only athletes can upload videos.")
+
+    file_bytes = await file.read()
+    _validate_video_upload(file, file_bytes)
+
+    upload_res = cloudinary_service.upload_file(
+        file_bytes=file_bytes,
+        filename=file.filename or "session.mp4",
+        folder="orvyn_batting_sessions",
+        resource_type="video",
+    )
+
+    upload_id = f"vu-{uuid.uuid4().hex[:8]}"
+    video = VideoUpload(
+        id=upload_id,
+        athlete_id=current_user.athlete_profile.id,
+        storage_reference=upload_res.get("public_id") or upload_res.get("url") or upload_id,
+        original_filename=file.filename or "session.mp4",
+        file_size=len(file_bytes),
+        camera_angle=camera_angle or "side_on",
+        is_private=is_private,
+        upload_status="uploaded",
+        metadata={"clip_name": clip_name or "Batting net session", "url": upload_res.get("url")},
+    )
+    db.add(video)
+    db.commit()
+    db.refresh(video)
+    return video
+
+
+router.post("/upload", response_model=VideoUploadResponse, status_code=status.HTTP_201_CREATED)(upload_video_record)
+router.post("/upload-video", response_model=VideoUploadResponse, status_code=status.HTTP_201_CREATED)(upload_video_record)
+
+
+@router.get("/videos", response_model=List[VideoUploadResponse])
+def list_videos_for_athlete(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Any:
+    """List only videos owned by the authenticated athlete."""
+    if not current_user.athlete_profile:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only athletes can access video records.")
+
+    videos = db.query(VideoUpload).filter(VideoUpload.athlete_id == current_user.athlete_profile.id).order_by(VideoUpload.created_at.desc()).all()
+    return videos
+
+
+@router.get("/videos/{video_id}", response_model=VideoUploadResponse)
+def get_video_record(
+    video_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Any:
+    """Fetch a specific video record only if it belongs to the current athlete."""
+    record = db.query(VideoUpload).filter(VideoUpload.id == video_id).first()
+    if not record:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video not found")
+    if current_user.athlete_profile and record.athlete_id != current_user.athlete_profile.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this video.")
+    return record
+
+
+@router.post("/videos/{video_id}/analyze", response_model=PerformanceAnalysisResponse, status_code=status.HTTP_201_CREATED)
+def trigger_video_analysis(
+    video_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Any:
+    """Create a queued analysis job for an uploaded video."""
+    video = db.query(VideoUpload).filter(VideoUpload.id == video_id).first()
+    if not video:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video not found")
+    if current_user.athlete_profile and video.athlete_id != current_user.athlete_profile.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this video.")
+
+    analysis_id = f"pa-{uuid.uuid4().hex[:8]}"
+    analysis = PerformanceAnalysis(
+        id=analysis_id,
+        video_id=video.id,
+        athlete_id=video.athlete_id,
+        processing_status="queued",
+        model_version="orvyn-pose-v1",
+        result={"status": "queued"},
+    )
+    db.add(analysis)
+    db.commit()
+    db.refresh(analysis)
+    return analysis
+
+
+@router.get("/video-analyses/{analysis_id}", response_model=PerformanceAnalysisResponse)
+def get_performance_analysis(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Any:
+    """Fetch a specific queued/completed analysis by ID."""
+    analysis = db.query(PerformanceAnalysis).filter(PerformanceAnalysis.id == analysis_id).first()
+    if not analysis:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found")
+    if current_user.athlete_profile and analysis.athlete_id != current_user.athlete_profile.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this analysis.")
+    return analysis
+
+
+@router.delete("/videos/{video_id}")
+def delete_video_record(
+    video_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Any:
+    """Delete an uploaded video and associated analysis records."""
+    video = db.query(VideoUpload).filter(VideoUpload.id == video_id).first()
+    if not video:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Video not found")
+    if current_user.athlete_profile and video.athlete_id != current_user.athlete_profile.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You do not have access to this video.")
+
+    analyses = db.query(PerformanceAnalysis).filter(PerformanceAnalysis.video_id == video.id).all()
+    for analysis in analyses:
+        db.delete(analysis)
+
+    try:
+        storage_reference = str(video.storage_reference)
+        if storage_reference and not storage_reference.startswith("http"):
+            cloudinary_service.delete_file(storage_reference, resource_type="video")
+    except Exception:
+        pass
+
+    db.delete(video)
+    db.commit()
+    return {"deleted": True, "video_id": video_id}
 
 
 @router.post("/analyze", response_model=AnalysisResponse, status_code=status.HTTP_201_CREATED)
@@ -44,6 +209,9 @@ async def analyze_video(
     Extracts frames using OpenCV, predicts joint landmarks with MediaPipe,
     calculates biomechanical consistency indicators, and detects outliers using Scikit-Learn.
     """
+    if current_user and current_user.role != "athlete" and athlete_id is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only athletes can analyze videos.")
+
     if athlete_id is None:
         if athlete_slug:
             ath = db.query(AthleteProfile).filter(AthleteProfile.slug == athlete_slug).first()
@@ -56,6 +224,7 @@ async def analyze_video(
 
     if file:
         file_bytes = await file.read()
+        _validate_video_upload(file, file_bytes)
         # Upload video to Cloudinary / storage
         upload_res = cloudinary_service.upload_file(
             file_bytes=file_bytes,

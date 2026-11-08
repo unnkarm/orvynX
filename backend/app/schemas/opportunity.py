@@ -20,16 +20,31 @@ class OpportunityCreate(OpportunityBase):
     id: Optional[str] = None
 
 
+class OpportunityUpdate(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    type: Optional[str] = None
+    title: Optional[str] = None
+    organization: Optional[str] = None
+    location: Optional[str] = None
+    deadline: Optional[str] = None
+    ageCategories: Optional[List[str]] = Field(None, validation_alias=AliasChoices("ageCategories", "age_categories"))
+    summary: Optional[str] = None
+    reviewed: Optional[bool] = None
+
+
 class OpportunityResponse(OpportunityBase):
     id: str
+    created_by_user_id: Optional[int] = None
+    organization_id: Optional[int] = None
     created_at: Optional[datetime] = None
 
 
 class ApplicationCreate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    slug: str = Field(..., validation_alias=AliasChoices("slug", "athlete_slug"))
-    listingId: str = Field(..., validation_alias=AliasChoices("listingId", "opportunity_id"))
+    slug: Optional[str] = Field(None, validation_alias=AliasChoices("slug", "athlete_slug"))
+    listingId: Optional[str] = Field(None, validation_alias=AliasChoices("listingId", "opportunity_id"))
 
 
 class ApplicationStatusUpdate(BaseModel):
@@ -42,5 +57,6 @@ class ApplicationResponse(BaseModel):
     id: int
     slug: str = Field(..., validation_alias=AliasChoices("slug", "athlete_slug"))
     listingId: str = Field(..., validation_alias=AliasChoices("listingId", "opportunity_id"))
+    opportunity_title: Optional[str] = None
     status: str
     applied_at: Optional[datetime] = None

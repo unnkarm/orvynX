@@ -61,6 +61,8 @@ class AthleteProfile(Base):
     career = relationship("CareerEntry", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(CareerEntry.from_year)")
     achievements = relationship("Achievement", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(Achievement.year)")
     media = relationship("AthleteMedia", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(AthleteMedia.created_at)")
+    video_uploads = relationship("VideoUpload", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(VideoUpload.created_at)")
+    performance_analyses = relationship("PerformanceAnalysis", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(PerformanceAnalysis.created_at)")
     analyses = relationship("VideoAnalysis", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(VideoAnalysis.created_at)")
 
 

@@ -17,3 +17,5 @@ class User(Base):
 
     # Relationships
     athlete_profile = relationship("AthleteProfile", back_populates="user", uselist=False, cascade="all, delete-orphan")
+    scout_profile = relationship("ScoutProfile", back_populates="user", uselist=False, cascade="all, delete-orphan")
+    organization_profile = relationship("OrganizationProfile", back_populates="user", uselist=False, cascade="all, delete-orphan")

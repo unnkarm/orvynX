@@ -21,7 +21,28 @@ from app.schemas.analysis import (
     DeliveryReadingSchema,
     AnalysisSummarySchema,
     AnalysisResponse,
+    PerformanceAnalysisResponse,
     PoseAnalysisRequest,
+    VideoUploadCreate,
+    VideoUploadResponse,
+)
+
+from app.schemas.scout import (
+    ScoutProfileCreate,
+    ScoutProfileUpdate,
+    ScoutProfileResponse,
+    ScoutShortlistCreate,
+    ScoutShortlistResponse,
+    ContactRequestCreate,
+    ContactRequestUpdate,
+    ContactRequestResponse,
+)
+from app.schemas.organization import (
+    OrganizationProfileCreate,
+    OrganizationProfileUpdate,
+    OrganizationProfileResponse,
+    StaffMemberCreate,
+    StaffMemberResponse,
 )
 
 __all__ = [
@@ -47,5 +68,8 @@ __all__ = [
     "DeliveryReadingSchema",
     "AnalysisSummarySchema",
     "AnalysisResponse",
+    "PerformanceAnalysisResponse",
     "PoseAnalysisRequest",
+    "VideoUploadCreate",
+    "VideoUploadResponse",
 ]

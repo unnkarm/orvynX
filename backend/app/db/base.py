@@ -4,7 +4,7 @@ from app.models.user import User
 from app.models.athlete import AthleteProfile, CareerEntry, Achievement
 from app.models.opportunity import Opportunity, Application
 from app.models.post import Post, PostLike
-from app.models.analysis import VideoAnalysis
+from app.models.analysis import MovementMetric, PerformanceAnalysis, PoseFrame, VideoAnalysis, VideoUpload
 
 __all__ = [
     "Base",
@@ -17,4 +17,8 @@ __all__ = [
     "Post",
     "PostLike",
     "VideoAnalysis",
+    "VideoUpload",
+    "PerformanceAnalysis",
+    "PoseFrame",
+    "MovementMetric",
 ]

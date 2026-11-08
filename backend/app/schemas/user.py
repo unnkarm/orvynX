@@ -30,3 +30,7 @@ class UserResponse(UserBase):
     id: int
     is_active: bool
     created_at: Optional[datetime] = None
+    slug: Optional[str] = None
+    scout_id: Optional[int] = None
+    organization_id: Optional[int] = None
+    onboarding_completed: bool = False
