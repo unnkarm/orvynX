@@ -3,10 +3,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_current_user_optional, get_db
+from app.api.deps import check_athlete_ownership, get_current_user, get_current_user_optional, get_db, require_athlete
 from app.models.analysis import VideoAnalysis
 from app.models.athlete import Achievement, AthleteMedia, AthleteProfile, CareerEntry
+from app.models.scout import ContactRequest
 from app.models.user import User
+from app.schemas.scout import ContactRequestResponse, ContactRequestUpdate
 from app.schemas.athlete import (
     AchievementCreate,
     AchievementSchema,
@@ -295,13 +297,15 @@ def add_my_achievement(
 def add_achievement_by_slug(
     slug: str,
     ach_in: AchievementCreate,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Any:
-    """Add an achievement or certification to an athlete profile by slug."""
+    """Add an achievement or certification to an athlete profile by slug (owner only)."""
     athlete = db.query(AthleteProfile).filter(AthleteProfile.slug == slug).first()
     if not athlete:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Athlete not found.")
+
+    check_athlete_ownership(athlete, current_user)
 
     ach = Achievement(
         athlete_id=athlete.id,
@@ -317,6 +321,68 @@ def add_achievement_by_slug(
     db.commit()
     db.refresh(athlete)
     return _format_athlete_response(athlete, current_user=current_user)
+
+
+@router.get("/me/contact-requests", response_model=List[ContactRequestResponse])
+def get_my_contact_requests(
+    current_user: User = Depends(require_athlete),
+    db: Session = Depends(get_db),
+) -> Any:
+    """List contact outreach requests received from scouts/coaches."""
+    if not current_user.athlete_profile:
+        return []
+    slug = current_user.athlete_profile.slug
+    requests = db.query(ContactRequest).filter(ContactRequest.athlete_slug == slug).order_by(ContactRequest.created_at.desc()).all()
+    results = []
+    for r in requests:
+        sender = db.query(User).filter(User.id == r.sender_user_id).first()
+        org_name = sender.scout_profile.organization if sender and sender.scout_profile else None
+        results.append({
+            "id": r.id,
+            "sender_user_id": r.sender_user_id,
+            "sender_name": sender.name if sender else "Scout",
+            "sender_organization": org_name,
+            "athlete_slug": r.athlete_slug,
+            "subject": r.subject,
+            "message": r.message,
+            "status": r.status,
+            "created_at": r.created_at,
+        })
+    return results
+
+
+@router.patch("/me/contact-requests/{request_id}", response_model=ContactRequestResponse)
+def update_contact_request_status(
+    request_id: int,
+    status_update: ContactRequestUpdate,
+    current_user: User = Depends(require_athlete),
+    db: Session = Depends(get_db),
+) -> Any:
+    """Accept or decline a contact request received from a scout."""
+    if not current_user.athlete_profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Athlete profile not found")
+    slug = current_user.athlete_profile.slug
+    cr = db.query(ContactRequest).filter(ContactRequest.id == request_id, ContactRequest.athlete_slug == slug).first()
+    if not cr:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Contact request not found")
+
+    cr.status = status_update.status
+    db.commit()
+    db.refresh(cr)
+
+    sender = db.query(User).filter(User.id == cr.sender_user_id).first()
+    org_name = sender.scout_profile.organization if sender and sender.scout_profile else None
+    return {
+        "id": cr.id,
+        "sender_user_id": cr.sender_user_id,
+        "sender_name": sender.name if sender else "Scout",
+        "sender_organization": org_name,
+        "athlete_slug": cr.athlete_slug,
+        "subject": cr.subject,
+        "message": cr.message,
+        "status": cr.status,
+        "created_at": cr.created_at,
+    }
 
 
 @router.put("/me/achievements/{ach_id}", response_model=AthleteResponse)
@@ -704,7 +770,7 @@ def create_athlete(
 def update_athlete(
     slug: str,
     athlete_in: AthleteUpdate,
-    current_user: Optional[User] = Depends(get_current_user_optional),
+    current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Any:
     """Update an existing athlete profile by slug."""
@@ -712,14 +778,7 @@ def update_athlete(
     if not athlete:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Athlete not found")
 
-    # If athlete belongs to a user, enforce ownership
-    if athlete.user_id is not None:
-        if not current_user or (current_user.id != athlete.user_id and current_user.role != "admin"):
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="You are not authorized to edit this athlete profile.",
-            )
-
+    check_athlete_ownership(athlete, current_user)
     return _apply_athlete_updates(athlete, athlete_in, db, current_user)
 
 

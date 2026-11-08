@@ -38,9 +38,28 @@ def test_create_opportunity(client, org_auth_headers):
     assert data["type"] == "Trial"
 
 
-def test_apply_to_opportunity(client):
+def test_athlete_cannot_create_opportunity(client, auth_headers):
     response = client.post(
-        "/api/v1/opportunities/op-2/apply?athlete_slug=aarav-sen"
+        "/api/v1/opportunities/",
+        json={
+            "type": "Trial",
+            "title": "Athlete Fake Trial",
+            "organization": "Aarav Club",
+            "location": "Kolkata",
+            "deadline": "2026-12-01",
+            "ageCategories": ["Under 19"],
+            "summary": "Should be rejected.",
+            "reviewed": True,
+        },
+        headers=auth_headers,
+    )
+    assert response.status_code == 403
+
+
+def test_apply_to_opportunity(client, auth_headers):
+    response = client.post(
+        "/api/v1/opportunities/op-2/apply?athlete_slug=aarav-sen",
+        headers=auth_headers,
     )
     assert response.status_code == 201
     data = response.json()
@@ -49,17 +68,23 @@ def test_apply_to_opportunity(client):
     assert data["status"] == "New"
 
 
-def test_get_all_applications(client):
-    response = client.get("/api/v1/opportunities/applications/all")
-    assert response.status_code == 200
-    apps = response.json()
-    assert len(apps) >= 4
+def test_get_all_applications_org_only(client, org_auth_headers, auth_headers):
+    # Athlete attempting to get all applications -> 403
+    forbidden_res = client.get("/api/v1/opportunities/applications/all", headers=auth_headers)
+    assert forbidden_res.status_code == 403
+
+    # Organization viewing their applications -> 200
+    org_res = client.get("/api/v1/opportunities/applications/all", headers=org_auth_headers)
+    assert org_res.status_code == 200
+    apps = org_res.json()
+    assert isinstance(apps, list)
 
 
-def test_update_applicant_status(client):
+def test_update_applicant_status(client, org_auth_headers):
     response = client.patch(
         "/api/v1/opportunities/op-1/applicants/aarav-sen",
         json={"status": "Shortlisted"},
+        headers=org_auth_headers,
     )
     assert response.status_code == 200
     data = response.json()

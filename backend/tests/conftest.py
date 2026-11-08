@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from app.api.deps import get_db
 from app.core.database import Base
+import app.core.database as core_db
 from app.core.security import create_access_token
 from app.db.init_db import init_db
 from app.main import app
@@ -30,6 +31,8 @@ engine = create_engine(
     poolclass=StaticPool,
 )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+core_db.SessionLocal = TestingSessionLocal
+core_db.engine = engine
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -83,5 +86,15 @@ def org_auth_headers():
         subject="3",
         role="organization",
         name="Bengal Cricket Association",
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def scout_auth_headers():
+    token = create_access_token(
+        subject="2",
+        role="scout",
+        name="Vikram Rathore",
     )
     return {"Authorization": f"Bearer {token}"}

@@ -19,7 +19,7 @@ class VideoUpload(Base):
     camera_angle = Column(String(50), default="side_on")
     upload_status = Column(String(50), default="uploaded", index=True)
     is_private = Column(Boolean, default=True)
-    metadata = Column(JSON, default=dict)
+    upload_metadata = Column("metadata", JSON, default=dict)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
 
     athlete = relationship("AthleteProfile", back_populates="video_uploads")
