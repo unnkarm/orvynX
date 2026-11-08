@@ -80,6 +80,25 @@ a { color: inherit; }
 .btn.small { min-height: 36px; padding: .4rem .8rem; font-size: .875rem; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 
+.link-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.link-button:hover strong {
+  color: var(--outfield);
+  text-decoration: underline;
+}
+
 .field { display: grid; gap: .35rem; }
 .field > span { font-size: .875rem; font-weight: 600; }
 .field small { color: var(--ink-soft); font-size: .8125rem; }

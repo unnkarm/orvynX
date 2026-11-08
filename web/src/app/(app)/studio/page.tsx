@@ -379,10 +379,26 @@ export default function Studio() {
         {loadingHistory && <p className="muted" role="status">Loading your videos…</p>}
         {!loadingHistory && !history.length && <div className="panel"><p className="muted">No uploaded videos yet. Your saved reports will appear here.</p></div>}
         {history.map((video) => (
-          <div className="panel row between" key={video.id}>
+          <div className="panel row between" key={video.id} style={{ alignItems: "center" }}>
             <button type="button" className="link-button" onClick={() => void openHistory(video)}>
-              <strong>{video.original_filename}</strong>
-              <span className="muted small">{video.camera_angle.replace("_", "-")} · {video.duration.toFixed(1)}s · {video.latest_analysis_status || "not analysed"}</span>
+              <strong style={{ fontSize: "1rem", color: "var(--ink)" }}>{video.original_filename}</strong>
+              <span className="muted small" style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", marginTop: "2px" }}>
+                <span>{video.camera_angle.replace("_", "-")}</span>
+                <span>·</span>
+                <span>{video.duration.toFixed(1)}s</span>
+                <span>·</span>
+                <span className={
+                  video.latest_analysis_status === "completed"
+                    ? "tag"
+                    : video.latest_analysis_status === "failed"
+                    ? "tag seam"
+                    : video.latest_analysis_status === "processing" || video.latest_analysis_status === "queued"
+                    ? "tag stump"
+                    : "tag plain"
+                }>
+                  {video.latest_analysis_status || "not analysed"}
+                </span>
+              </span>
             </button>
             <button type="button" className="btn small secondary" onClick={() => void deleteVideo(video)}>Delete</button>
           </div>

@@ -109,6 +109,16 @@ def _upgrade_schema(db: Session) -> None:
                     except Exception as e:
                         db.rollback()
                         logger.debug(f"Column {col_name} addition skipped: {e}")
+
+        if "movement_metrics" in tables:
+            existing_cols = {col["name"] for col in inspector.get_columns("movement_metrics")}
+            if "details" not in existing_cols:
+                try:
+                    db.execute(text("ALTER TABLE movement_metrics ADD COLUMN details JSON DEFAULT '{}'"))
+                    db.commit()
+                except Exception as e:
+                    db.rollback()
+                    logger.debug(f"Column details addition skipped: {e}")
     except Exception as err:
         logger.warning(f"Schema upgrade inspection encountered error: {err}")
 

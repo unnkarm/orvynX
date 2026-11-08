@@ -24,9 +24,9 @@ class Settings(BaseSettings):
     CLOUDINARY_URL: str = ""
     
     # Local Storage Fallback
-    UPLOAD_DIR: str = "./uploads"
-    PERFORMANCE_VIDEO_DIR: str = "./private_videos"
-    PERFORMANCE_MODEL_PATH: str = "./models/pose_landmarker_full.task"
+    UPLOAD_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads")
+    PERFORMANCE_VIDEO_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "private_videos")
+    PERFORMANCE_MODEL_PATH: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "models", "pose_landmarker_full.task")
     PERFORMANCE_MAX_VIDEO_BYTES: int = 100 * 1024 * 1024
     PERFORMANCE_MAX_VIDEO_SECONDS: int = 180
     PERFORMANCE_SAMPLE_INTERVAL_SECONDS: float = 0.5
