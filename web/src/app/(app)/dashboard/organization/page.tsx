@@ -93,7 +93,19 @@ export default function OrganizationDashboardPage() {
       .catch(() => {});
   }, [ready, session?.token]);
 
-  // Authorization check
+  // Authentication & Authorization checks
+  if (ready && !session) {
+    return (
+      <div className="panel stack" style={{ maxWidth: 560, margin: "3rem auto", textAlign: "center" }}>
+        <h2>Sign-in Required</h2>
+        <p className="muted">Please sign in to access the organization hub.</p>
+        <div className="row" style={{ justifyContent: "center", marginTop: "1rem" }}>
+          <Link className="btn seam" href="/auth">Sign In</Link>
+        </div>
+      </div>
+    );
+  }
+
   if (ready && session && session.role !== "organization" && session.role !== "admin") {
     return (
       <div className="panel stack" style={{ maxWidth: 560, margin: "3rem auto", textAlign: "center" }}>
