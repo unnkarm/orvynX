@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     # Local Storage Fallback
     UPLOAD_DIR: str = "./uploads"
     PERFORMANCE_VIDEO_DIR: str = "./private_videos"
+    PERFORMANCE_MODEL_PATH: str = "./models/pose_landmarker_full.task"
     PERFORMANCE_MAX_VIDEO_BYTES: int = 100 * 1024 * 1024
     PERFORMANCE_MAX_VIDEO_SECONDS: int = 180
     PERFORMANCE_SAMPLE_INTERVAL_SECONDS: float = 0.5

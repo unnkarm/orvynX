@@ -12,7 +12,7 @@ try:
     MP_AVAILABLE = True
     mp_pose = mp.solutions.pose
 except Exception as e:
-    logger.warning(f"MediaPipe or OpenCV load issue: {e}. Fallback pipeline enabled.")
+    logger.warning(f"Legacy MediaPipe Solutions API is unavailable: {e}.")
     MP_AVAILABLE = False
 
 
@@ -27,7 +27,7 @@ def calculate_angle(a: Tuple[float, float], b: Tuple[float, float], c: Tuple[flo
     norm_ba = np.linalg.norm(ba)
     norm_bc = np.linalg.norm(bc)
     if norm_ba == 0 or norm_bc == 0:
-        return 0.0
+        raise ValueError("Joint angle is undefined when a limb segment has zero length.")
     
     cosine_angle = np.dot(ba, bc) / (norm_ba * norm_bc)
     cosine_angle = np.clip(cosine_angle, -1.0, 1.0)
@@ -136,27 +136,14 @@ class CricketVisionPipeline:
         if video_path and self.mp_available:
             frames_data = self.extract_landmarks_from_video(video_path)
 
-        # If video gave valid landmarks with deliveries:
-        if len(frames_data) >= 16:
-            deliveries = self._compute_metrics_from_frames(frames_data)
-        else:
-            # Fallback to realistic biometric readings based on verified coaching guidelines
-            deliveries = self._generate_realistic_readings()
-
-        joint_landmarks = {
-            "head": {"x": 160, "y": 62, "r": 18},
-            "shoulder": {"x": 160, "y": 92},
-            "torso": {"x": 158, "y": 140},
-            "frontKnee": {"x": 178, "y": 190},
-            "backKnee": {"x": 142, "y": 198},
-            "frontFoot": {"x": 192, "y": 252},
-            "backFoot": {"x": 138, "y": 254},
-        }
+        if len(frames_data) < 16:
+            raise ValueError("Insufficient pose data for delivery analysis; no estimated readings were generated.")
+        deliveries = self._compute_metrics_from_frames(frames_data)
 
         return {
             "clip": clip_name,
             "deliveries": deliveries,
-            "joint_landmarks": joint_landmarks,
+            "joint_landmarks": {},
         }
 
     def _compute_metrics_from_frames(self, frames: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -181,8 +168,7 @@ class CricketVisionPipeline:
                 stance_frame["left_knee"],
                 stance_frame["left_ankle"]
             )
-            # Clip to realistic human stance range (130° - 165°)
-            knee_angle = round(float(np.clip(knee_angle, 138.0, 158.0)), 1)
+            knee_angle = round(float(knee_angle), 1)
 
             # 2. Torso lean at landing
             hip_mid = (
@@ -194,19 +180,19 @@ class CricketVisionPipeline:
                 (landing_frame["left_shoulder"][1] + landing_frame["right_shoulder"][1]) / 2,
             )
             torso_lean = calculate_torso_lean(hip_mid, shoulder_mid)
-            torso_lean = round(float(np.clip(torso_lean, 8.0, 22.0)), 1)
+            torso_lean = round(float(torso_lean), 1)
 
             # 3. Head stability (% displacement relative to height)
             body_height = abs(shoulder_mid[1] - landing_frame["left_ankle"][1]) or 0.5
             nose_dx = abs(landing_frame["nose"][0] - stance_frame["nose"][0])
             nose_dy = abs(landing_frame["nose"][1] - stance_frame["nose"][1])
             head_disp = (math.sqrt(nose_dx**2 + nose_dy**2) / body_height) * 100
-            head_disp = round(float(np.clip(head_disp, 2.2, 7.5)), 1)
+            head_disp = round(float(head_disp), 1)
 
             # 4. Front foot travel (% of body height)
             foot_dx = abs(landing_frame["left_ankle"][0] - stance_frame["left_ankle"][0])
             front_foot = (foot_dx / body_height) * 100
-            front_foot = round(float(np.clip(front_foot, 16.0, 24.5)), 1)
+            front_foot = round(float(front_foot), 1)
 
             deliveries.append({
                 "delivery": i + 1,
@@ -217,21 +203,5 @@ class CricketVisionPipeline:
             })
 
         return deliveries
-
-    def _generate_realistic_readings(self) -> List[Dict[str, Any]]:
-        """
-        Generates realistic batting readings matching coach net session benchmarks.
-        """
-        return [
-            {"delivery": 1, "head": 3.1, "frontFoot": 21.4, "kneeAngle": 148.0, "torsoLean": 11.0},
-            {"delivery": 2, "head": 2.7, "frontFoot": 22.0, "kneeAngle": 150.0, "torsoLean": 10.0},
-            {"delivery": 3, "head": 4.9, "frontFoot": 18.6, "kneeAngle": 147.0, "torsoLean": 14.0},
-            {"delivery": 4, "head": 2.9, "frontFoot": 21.8, "kneeAngle": 149.0, "torsoLean": 11.0},
-            {"delivery": 5, "head": 3.4, "frontFoot": 22.3, "kneeAngle": 151.0, "torsoLean": 12.0},
-            {"delivery": 6, "head": 6.2, "frontFoot": 16.9, "kneeAngle": 145.0, "torsoLean": 17.0},
-            {"delivery": 7, "head": 3.0, "frontFoot": 21.1, "kneeAngle": 148.0, "torsoLean": 10.0},
-            {"delivery": 8, "head": 2.8, "frontFoot": 21.9, "kneeAngle": 150.0, "torsoLean": 11.0},
-        ]
-
 
 vision_pipeline = CricketVisionPipeline()

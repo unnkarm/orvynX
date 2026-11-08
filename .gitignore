@@ -20,6 +20,8 @@ htmlcov/
 /backend/uploads/
 /backend/private_videos/
 /private_videos/
+/backend/models/
+/models/
 
 # Node.js and Next.js
 node_modules/

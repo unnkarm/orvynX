@@ -1,24 +1,45 @@
+import hashlib
 import logging
 import math
 import os
+import tempfile
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.request import urlopen
 
 import cv2
 import mediapipe as mp
 import numpy as np
+from mediapipe.tasks.python import BaseOptions
+from mediapipe.tasks.python.vision import (
+    PoseLandmarker,
+    PoseLandmarkerOptions,
+    RunningMode,
+)
 from sqlalchemy.orm import Session
 
+from app.core import database
 from app.core.config import settings
-from app.core.database import SessionLocal
 from app.models.analysis import MovementMetric, PerformanceAnalysis, PoseFrame, VideoUpload
 
 logger = logging.getLogger(__name__)
-POSE = mp.solutions.pose
 MODEL_VERSION = f"mediapipe-{mp.__version__}-pose"
-
-LANDMARK_NAMES = {landmark.value: landmark.name.lower() for landmark in POSE.PoseLandmark}
+MODEL_URL = (
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/"
+    "pose_landmarker_full/float16/1/pose_landmarker_full.task"
+)
+MODEL_SHA256 = "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1"
+MAX_MODEL_BYTES = 20 * 1024 * 1024
+LANDMARK_NAMES = (
+    "nose", "left_eye_inner", "left_eye", "left_eye_outer", "right_eye_inner",
+    "right_eye", "right_eye_outer", "left_ear", "right_ear", "mouth_left",
+    "mouth_right", "left_shoulder", "right_shoulder", "left_elbow", "right_elbow",
+    "left_wrist", "right_wrist", "left_pinky", "right_pinky", "left_index",
+    "right_index", "left_thumb", "right_thumb", "left_hip", "right_hip",
+    "left_knee", "right_knee", "left_ankle", "right_ankle", "left_heel",
+    "right_heel", "left_foot_index", "right_foot_index",
+)
 SKELETON_CONNECTIONS = (
     (11, 12), (11, 13), (13, 15), (12, 14), (14, 16),
     (11, 23), (12, 24), (23, 24), (23, 25), (25, 27),
@@ -44,6 +65,59 @@ METRIC_UNITS = {
     "left_ankle_displacement": "% of frame diagonal",
     "right_ankle_displacement": "% of frame diagonal",
 }
+
+
+def _ensure_pose_model() -> str:
+    model_path = os.path.abspath(settings.PERFORMANCE_MODEL_PATH)
+    if os.path.isfile(model_path):
+        if os.path.getsize(model_path) > MAX_MODEL_BYTES:
+            raise ValueError("The installed MediaPipe pose model exceeds the expected size limit.")
+        digest = hashlib.sha256()
+        with open(model_path, "rb") as model_file:
+            for chunk in iter(lambda: model_file.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != MODEL_SHA256:
+            raise ValueError("The installed MediaPipe pose model failed its integrity check.")
+        return model_path
+
+    os.makedirs(os.path.dirname(model_path), exist_ok=True)
+    temp_path = ""
+    digest = hashlib.sha256()
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb", dir=os.path.dirname(model_path), suffix=".download", delete=False
+        ) as temp_file:
+            temp_path = temp_file.name
+            with urlopen(MODEL_URL, timeout=60) as response:
+                total_bytes = 0
+                while chunk := response.read(1024 * 1024):
+                    total_bytes += len(chunk)
+                    if total_bytes > MAX_MODEL_BYTES:
+                        raise ValueError("The downloaded MediaPipe pose model exceeds the expected size limit.")
+                    digest.update(chunk)
+                    temp_file.write(chunk)
+        if digest.hexdigest() != MODEL_SHA256:
+            raise ValueError("The downloaded MediaPipe pose model failed its integrity check.")
+        os.replace(temp_path, model_path)
+        temp_path = ""
+        return model_path
+    except OSError as exc:
+        raise ValueError("Could not retrieve or save the MediaPipe pose model.") from exc
+    finally:
+        if temp_path and os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+def create_pose_landmarker() -> PoseLandmarker:
+    model_path = _ensure_pose_model()
+    options = PoseLandmarkerOptions(
+        base_options=BaseOptions(model_asset_path=model_path),
+        running_mode=RunningMode.IMAGE,
+        num_poses=2,
+        min_pose_detection_confidence=0.5,
+        min_pose_presence_confidence=0.5,
+    )
+    return PoseLandmarker.create_from_options(options)
 
 
 def calculate_angle(
@@ -153,22 +227,22 @@ def analyze_video(
     try:
         if not capture.isOpened():
             raise ValueError("The uploaded file could not be reopened for analysis.")
-        with POSE.Pose(
-            static_image_mode=True,
-            model_complexity=1,
-            enable_segmentation=False,
-            min_detection_confidence=0.5,
-        ) as pose:
+        with create_pose_landmarker() as pose:
             for sample_index, timestamp in enumerate(sample_times):
                 capture.set(cv2.CAP_PROP_POS_MSEC, timestamp * 1000)
                 ok, image = capture.read()
                 if not ok:
                     continue
                 frame_number = int(round(timestamp * metadata["frame_rate"]))
-                result = pose.process(cv2.cvtColor(image, cv2.COLOR_BGR2RGB))
+                rgb_image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+                result = pose.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb_image))
                 landmark_data: Dict[str, Dict[str, float]] = {}
+                if len(result.pose_landmarks) > 1:
+                    raise ValueError(
+                        "Multiple athletes were detected in sampled footage. Upload a video showing one athlete."
+                    )
                 if result.pose_landmarks:
-                    for index, landmark in enumerate(result.pose_landmarks.landmark):
+                    for index, landmark in enumerate(result.pose_landmarks[0]):
                         landmark_data[LANDMARK_NAMES[index]] = {
                             "x": float(landmark.x),
                             "y": float(landmark.y),
@@ -188,14 +262,14 @@ def analyze_video(
                 }
                 if landmark_data and sample_index in overlay_targets:
                     for start, end in SKELETON_CONNECTIONS:
-                        first = result.pose_landmarks.landmark[start]
-                        last = result.pose_landmarks.landmark[end]
+                        first = result.pose_landmarks[0][start]
+                        last = result.pose_landmarks[0][end]
                         if min(first.visibility, last.visibility) < settings.PERFORMANCE_MIN_LANDMARK_VISIBILITY:
                             continue
                         p1 = (int(first.x * metadata["width"]), int(first.y * metadata["height"]))
                         p2 = (int(last.x * metadata["width"]), int(last.y * metadata["height"]))
                         cv2.line(image, p1, p2, (60, 170, 105), 2)
-                    for landmark in result.pose_landmarks.landmark:
+                    for landmark in result.pose_landmarks[0]:
                         if landmark.visibility >= settings.PERFORMANCE_MIN_LANDMARK_VISIBILITY:
                             center = (int(landmark.x * metadata["width"]), int(landmark.y * metadata["height"]))
                             cv2.circle(image, center, 4, (30, 90, 50), -1)
@@ -276,7 +350,7 @@ def analyze_video(
             "Occluded or low-visibility landmarks are omitted from measurements.",
             camera_note,
             "Ankle movement is reported by side; the front foot is not inferred from handedness unless the view supports reliable mapping.",
-            "The pose estimator returns a single pose and cannot confirm the identity of a person in multi-athlete footage; record one clearly visible athlete.",
+            "The multi-athlete check applies to sampled frames; keep one athlete clearly visible throughout the recording.",
         ],
         "empty_reason": (
             "No body pose was detected in the sampled frames. Try a well-lit video with the athlete fully in frame."
@@ -286,7 +360,7 @@ def analyze_video(
 
 
 def process_analysis(analysis_id: str) -> None:
-    db: Session = SessionLocal()
+    db: Session = database.SessionLocal()
     overlay_dir = os.path.abspath(settings.PERFORMANCE_VIDEO_DIR)
     try:
         analysis = db.query(PerformanceAnalysis).filter(PerformanceAnalysis.id == analysis_id).first()
