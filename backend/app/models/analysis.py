@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.core.database import Base
 
@@ -41,6 +41,8 @@ class PerformanceAnalysis(Base):
     result = Column(JSON, default=dict)
     landmarks = Column(JSON, default=dict)
 
+    __table_args__ = (UniqueConstraint("video_id", name="uq_performance_analysis_video"),)
+
     video_upload = relationship("VideoUpload", back_populates="analyses")
     athlete = relationship("AthleteProfile", back_populates="performance_analyses")
     pose_frames = relationship("PoseFrame", back_populates="analysis", cascade="all, delete-orphan")
@@ -71,6 +73,7 @@ class MovementMetric(Base):
     timestamp = Column(Float, default=0.0)
     confidence = Column(Float, default=0.0)
     availability_status = Column(String(50), default="available")
+    details = Column(JSON, default=dict)
 
     analysis = relationship("PerformanceAnalysis", back_populates="movement_metrics")
 

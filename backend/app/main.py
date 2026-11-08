@@ -15,6 +15,7 @@ from app.models.user import User
 async def lifespan(app: FastAPI):
     # Startup: ensure upload directory exists and database is initialized with initial seed
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+    os.makedirs(settings.PERFORMANCE_VIDEO_DIR, exist_ok=True)
     try:
         db = SessionLocal()
         try:
@@ -54,6 +55,7 @@ app.add_middleware(
 
 # Mount local uploads directory if it exists for media fallback
 os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+os.makedirs(settings.PERFORMANCE_VIDEO_DIR, exist_ok=True)
 app.mount("/media", StaticFiles(directory=settings.UPLOAD_DIR), name="media")
 
 # Mount API v1 router

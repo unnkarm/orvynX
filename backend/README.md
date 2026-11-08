@@ -33,7 +33,7 @@ backend/
 │   │       │   ├── athletes.py         # Discover, filter, search, profile, career, achievements
 │   │       │   ├── opportunities.py    # Listings, apply, applicants, shortlist/decline
 │   │       │   ├── community.py        # Athlete posts/media, feeds, likes, comments, follows, activity
-│   │       │   ├── studio.py           # Batting video analysis, MediaPipe pose, ML metrics
+│   │       │   ├── studio.py           # Private batting video upload and analysis API
 │   │       │   └── media.py            # Cloudinary media uploads
 │   │       └── router.py               # Aggregated API router
 │   ├── core/
@@ -52,7 +52,8 @@ backend/
 │   ├── schemas/                        # Pydantic request/response schemas
 │   │   ├── user.py, token.py, athlete.py, opportunity.py, post.py, analysis.py
 │   ├── services/
-│   │   ├── vision_pipeline.py          # OpenCV + MediaPipe pose landmark extraction
+│   │   ├── performance_pipeline.py     # OpenCV + MediaPipe sampling, pose and movement metrics
+│   │   ├── vision_pipeline.py          # Legacy cricket-analysis utilities
 │   │   ├── ml_service.py               # Scikit-learn outlier detection & consistency scoring
 │   │   └── cloudinary_service.py       # Cloudinary upload / deletion service
 │   └── main.py                         # FastAPI app factory, CORS, lifespan seeder
@@ -67,7 +68,7 @@ backend/
 │   ├── test_athletes.py                # Athlete listing, search, filtering tests
 │   ├── test_opportunities.py           # Opportunities & applications tests
 │   ├── test_community.py               # Feed, posts, comments, follows and activity tests
-│   ├── test_studio_and_ai.py           # Computer vision & posture calculation tests
+│   ├── test_studio_and_ai.py           # Video processing and posture calculation tests
 │   ├── test_ml.py                      # Scikit-learn outlier & clustering tests
 │   └── test_media.py                   # Cloudinary & fallback storage tests
 ├── Dockerfile
@@ -83,6 +84,12 @@ backend/
 ### Athlete Network API
 
 The community API is under `/api/v1/community`. Athletes can create posts and upload match photos or training clips after signing in. The feed supports a public `GET /posts` timeline and an authenticated `GET /feed` timeline containing the current athlete's posts and followed athletes' posts. Authenticated endpoints support likes, comments, follow/unfollow, followed-athlete lists, and activity history. Media uploads accept JPG, JPEG, PNG, WebP, MP4, and MOV up to 25 MB.
+
+### Performance Studio
+
+Authenticated athlete accounts can upload private batting footage to `/api/v1/studio/videos`, request analysis, view saved reports and annotated sample frames, and delete their uploads. Videos are streamed to private local storage (never the public `/media` mount), validated and sampled with OpenCV, then analyzed with MediaPipe Pose. Reports include actual detected landmarks and 2D movement measurements; missing or low-confidence landmarks are marked unavailable rather than replaced with estimates. The single-pose model cannot verify that footage contains only one athlete, so recordings should show one clearly visible player.
+
+Set `PERFORMANCE_VIDEO_DIR`, `PERFORMANCE_MAX_VIDEO_BYTES`, `PERFORMANCE_MAX_VIDEO_SECONDS`, `PERFORMANCE_SAMPLE_INTERVAL_SECONDS`, `PERFORMANCE_MAX_SAMPLED_FRAMES`, and `PERFORMANCE_MIN_LANDMARK_VISIBILITY` in the backend environment as needed. In Docker Compose, private videos persist in `backend/private_videos`. Run `alembic upgrade head` to create the Performance Studio tables.
 
 ## 🚀 Getting Started
 
@@ -157,7 +164,12 @@ All tests execute against an isolated in-memory SQLite database, requiring zero 
 
 ## 🧠 AI / Computer Vision & ML Pipeline
 
-In `app/services/vision_pipeline.py` & `app/services/ml_service.py`:
+Performance Studio is implemented in `app/services/performance_pipeline.py`:
+1. OpenCV reads video metadata and samples frames at a configurable interval.
+2. MediaPipe Pose detects body landmarks and records confidence, selected annotated frames, and movement metrics in the database.
+3. Reports disclose image-plane measurement limitations and mark metrics unavailable when required landmarks are missing or low confidence.
+
+Legacy cricket-analysis utilities in `app/services/vision_pipeline.py` and `app/services/ml_service.py`:
 1. **Pose Landmark Extraction**:
    - MediaPipe Pose extracts 33 body landmarks per video frame.
    - Calculates **Knee Angle** at stance via 3-point vector dot product (`hip-knee-ankle`).

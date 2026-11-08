@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
@@ -32,7 +32,7 @@ class PoseAnalysisRequest(BaseModel):
 
 
 class VideoUploadCreate(BaseModel):
-    camera_angle: str = "side_on"
+    camera_angle: Literal["side_on", "front_on", "other"] = "side_on"
     clip_name: Optional[str] = "Batting net session"
     is_private: bool = True
 
@@ -43,7 +43,6 @@ class VideoUploadResponse(BaseModel):
     id: str
     athlete_id: int
     original_filename: str
-    storage_reference: str
     camera_angle: str
     upload_status: str
     file_size: Optional[int] = 0
@@ -52,6 +51,8 @@ class VideoUploadResponse(BaseModel):
     width: Optional[int] = 0
     height: Optional[int] = 0
     created_at: Optional[datetime] = None
+    latest_analysis_id: Optional[str] = None
+    latest_analysis_status: Optional[str] = None
 
 
 class PerformanceAnalysisResponse(BaseModel):
@@ -64,6 +65,8 @@ class PerformanceAnalysisResponse(BaseModel):
     model_version: str
     result: Optional[Dict[str, Any]] = Field(default_factory=dict)
     landmarks: Optional[Dict[str, Any]] = Field(default_factory=dict)
+    frames: List[Dict[str, Any]] = Field(default_factory=list)
+    metrics: List[Dict[str, Any]] = Field(default_factory=list)
     error_message: Optional[str] = None
     created_at: Optional[datetime] = None
 

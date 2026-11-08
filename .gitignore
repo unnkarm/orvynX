@@ -18,6 +18,8 @@ htmlcov/
 
 # Local uploads
 /backend/uploads/
+/backend/private_videos/
+/private_videos/
 
 # Node.js and Next.js
 node_modules/

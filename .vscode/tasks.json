@@ -15,6 +15,19 @@
 			"problemMatcher": [
 				"$tsc"
 			]
+		},
+		{
+			"label": "Temporary focused Performance Studio tests",
+			"type": "shell",
+			"command": "C:/Users/HP/AppData/Local/Programs/Python/Python314/python.exe",
+			"args": [
+				"-m",
+				"pytest",
+				"backend/tests/test_studio_and_ai.py",
+				"-q"
+			],
+			"isBackground": false,
+			"problemMatcher": []
 		}
 	]
 }

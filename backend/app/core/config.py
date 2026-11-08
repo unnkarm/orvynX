@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     
     # Local Storage Fallback
     UPLOAD_DIR: str = "./uploads"
+    PERFORMANCE_VIDEO_DIR: str = "./private_videos"
+    PERFORMANCE_MAX_VIDEO_BYTES: int = 100 * 1024 * 1024
+    PERFORMANCE_MAX_VIDEO_SECONDS: int = 180
+    PERFORMANCE_SAMPLE_INTERVAL_SECONDS: float = 0.5
+    PERFORMANCE_MAX_SAMPLED_FRAMES: int = 240
+    PERFORMANCE_MIN_LANDMARK_VISIBILITY: float = 0.5
     
     # CORS
     CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://127.0.0.1:3000", "*"]

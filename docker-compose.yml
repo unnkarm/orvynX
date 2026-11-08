@@ -56,8 +56,8 @@ services:
     ports: ["8080:8000"]
     volumes:
       - ./backend:/app
+      - ./backend/private_videos:/app/private_videos
 
 volumes:
   pgdata:
   # miniodata:
-
