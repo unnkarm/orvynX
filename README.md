@@ -105,7 +105,7 @@ The goal is to develop evidence-based tools that complement coaching and athlete
 ### 1. Clone the repository
 
 ```bash
-git clone [<repository-url>](https://github.com/unnkarm/orvynX.git)
+git clone https://github.com/unnkarm/orvynX.git
 cd ORVYN/backend
 ```
 
