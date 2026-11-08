@@ -62,14 +62,14 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
             name=user.name,
             age=18,
             age_category="Under 19",
-            location="India",
-            role="Batter",
+            location="",
+            role="",
             batting_style="Right-hand bat",
             bowling_style="Does not bowl",
-            level="Club",
+            level="",
             teams=[],
             tournaments=[],
-            bio=f"Profile for {user.name}",
+            bio="",
         )
         db.add(profile)
         db.commit()
@@ -81,9 +81,9 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
             designation="Talent Scout" if user.role == "scout" else "Coach",
             organization="",
             sports_covered=["Cricket"],
-            location="India",
+            location="",
             experience_years=0,
-            bio=f"Scout profile for {user.name}",
+            bio="",
         )
         db.add(scout_prof)
         db.commit()
@@ -93,13 +93,13 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
         org_prof = OrganizationProfile(
             user_id=user.id,
             name=user.name,
-            org_type="Academy",
+            org_type="",
             sports_supported=["Cricket"],
-            location="India",
+            location="",
             contact_person=user.name,
             contact_email=user.email,
-            verification_status="Pending Verification",
-            about=f"Organization profile for {user.name}",
+            verification_status="Pending",
+            about="",
         )
         db.add(org_prof)
         db.commit()
@@ -205,11 +205,14 @@ def get_current_user_profile(
 
     onboarding_completed = False
     if current_user.role == "athlete" and current_user.athlete_profile:
-        onboarding_completed = bool(current_user.athlete_profile.location and current_user.athlete_profile.role)
+        ap = current_user.athlete_profile
+        onboarding_completed = bool(ap.location and ap.role and ap.level)
     elif current_user.role in ["scout", "coach"] and current_user.scout_profile:
-        onboarding_completed = bool(current_user.scout_profile.designation and current_user.scout_profile.organization)
+        sp = current_user.scout_profile
+        onboarding_completed = bool(sp.designation and sp.organization)
     elif current_user.role == "organization" and current_user.organization_profile:
-        onboarding_completed = bool(current_user.organization_profile.name and current_user.organization_profile.org_type)
+        op = current_user.organization_profile
+        onboarding_completed = bool(op.name and op.org_type and op.location)
 
     return {
         "id": current_user.id,

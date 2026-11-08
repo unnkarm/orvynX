@@ -23,25 +23,26 @@ from app.models.organization import OrganizationProfile, OrganizationMember
 from app.models.opportunity import Opportunity, Application
 
 from app.schemas.user import UserCreate, UserLogin
+from app.schemas.athlete import AthleteUpdate
 from app.schemas.scout import ScoutProfileUpdate, ScoutShortlistCreate, ContactRequestCreate, ContactRequestUpdate
 from app.schemas.organization import OrganizationProfileUpdate, StaffMemberCreate
-from app.schemas.opportunity import OpportunityCreate, OpportunityUpdate, ApplicantStatusUpdate
+from app.schemas.opportunity import OpportunityCreate, OpportunityUpdate, ApplicationStatusUpdate
 
-from app.api.endpoints.auth import register, login, read_users_me
-from app.api.endpoints.athletes import update_athlete, read_my_contact_requests, update_contact_request_status
-from app.api.endpoints.scouts import (
+from app.api.v1.endpoints.auth import register, login, get_current_user_profile
+from app.api.v1.endpoints.athletes import update_athlete, get_my_contact_requests, update_contact_request_status
+from app.api.v1.endpoints.scouts import (
     get_my_scout_profile, update_my_scout_profile,
-    get_shortlist, add_to_shortlist, remove_from_shortlist,
-    get_contact_requests, create_contact_request
+    get_scout_shortlist, add_to_shortlist, remove_from_shortlist,
+    get_scout_contact_requests, create_contact_request
 )
-from app.api.endpoints.organizations import (
-    get_my_organization_profile, update_my_organization_profile,
-    get_staff_members, add_staff_member, remove_staff_member,
+from app.api.v1.endpoints.organizations import (
+    get_my_organization, update_my_organization,
+    list_staff_members, add_staff_member, remove_staff_member,
     get_organization_applications
 )
-from app.api.endpoints.opportunities import (
+from app.api.v1.endpoints.opportunities import (
     create_opportunity, update_opportunity, delete_opportunity,
-    apply_for_opportunity, update_applicant_status
+    apply_to_opportunity, update_applicant_status
 )
 from app.api.deps import (
     get_current_user, require_role, require_athlete, require_scout, require_organization,
@@ -83,8 +84,8 @@ def run_all_tests():
     print("\n[TEST 1] Testing Athlete Registration, Role DB Persistence & Profile Creation...")
     ath_in = UserCreate(email="test.athlete@example.com", name="Rohan Varma", role="athlete", password="password123")
     ath_res = register(user_in=ath_in, db=db)
-    assert ath_res.role == "athlete", f"Expected athlete, got {ath_res.role}"
-    assert ath_res.slug is not None, "Athlete slug must be generated"
+    assert ath_res["role"] == "athlete", f"Expected athlete, got {ath_res.get('role')}"
+    assert ath_res["slug"] is not None, "Athlete slug must be generated"
 
     # Verify in DB
     ath_user = db.query(User).filter(User.email == "test.athlete@example.com").first()
@@ -92,20 +93,20 @@ def run_all_tests():
     assert ath_user.role == "athlete"
     ath_prof = db.query(AthleteProfile).filter(AthleteProfile.user_id == ath_user.id).first()
     assert ath_prof is not None, "Stub AthleteProfile must exist in DB"
-    assert ath_prof.slug == ath_res.slug
+    assert ath_prof.slug == ath_res["slug"]
 
     # Test login
     login_in = UserLogin(email="test.athlete@example.com", password="password123")
-    login_res = login(user_in=login_in, db=db)
-    assert login_res.access_token is not None
-    ath_token = login_res.access_token
+    login_res = login(credentials=login_in, db=db)
+    assert login_res["access_token"] is not None
+    ath_token = login_res["access_token"]
 
-    # Verify session via read_users_me
+    # Verify session via get_current_user_profile
     current_ath = get_user_by_token(ath_token, db)
-    me_ath = read_users_me(current_user=current_ath, db=db)
-    assert me_ath.role == "athlete"
-    assert me_ath.onboarding_completed is False
-    print("✓ TEST 1 PASSED: Athlete registered, persisted in DB, stub created, login token verified.")
+    me_ath = get_current_user_profile(current_user=current_ath, db=db)
+    assert me_ath["role"] == "athlete"
+    assert me_ath["onboarding_completed"] is False
+    print("[PASS] TEST 1: Athlete registered, persisted in DB, stub created, login token verified.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -115,7 +116,7 @@ def run_all_tests():
     print("\n[TEST 2] Testing Scout Registration, Role DB Persistence & ScoutProfile Creation...")
     scout_in = UserCreate(email="test.scout@example.com", name="Vikram Sharma", role="scout", password="password123")
     scout_res = register(user_in=scout_in, db=db)
-    assert scout_res.role == "scout"
+    assert scout_res["role"] == "scout"
 
     # Verify in DB
     scout_user = db.query(User).filter(User.email == "test.scout@example.com").first()
@@ -124,14 +125,14 @@ def run_all_tests():
     assert scout_prof is not None, "Stub ScoutProfile must exist in DB"
 
     # Test login
-    scout_login_res = login(UserLogin(email="test.scout@example.com", password="password123"), db=db)
-    scout_token = scout_login_res.access_token
+    scout_login_res = login(credentials=UserLogin(email="test.scout@example.com", password="password123"), db=db)
+    scout_token = scout_login_res["access_token"]
 
     current_scout = get_user_by_token(scout_token, db)
-    me_scout = read_users_me(current_user=current_scout, db=db)
-    assert me_scout.role == "scout"
-    assert me_scout.onboarding_completed is False
-    print("✓ TEST 2 PASSED: Scout registered, persisted in DB, stub created, login token verified.")
+    me_scout = get_current_user_profile(current_user=current_scout, db=db)
+    assert me_scout["role"] == "scout"
+    assert me_scout["onboarding_completed"] is False
+    print("[PASS] TEST 2: Scout registered, persisted in DB, stub created, login token verified.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -141,10 +142,11 @@ def run_all_tests():
     print("\n[TEST 3] Testing Organization Registration, Role DB Persistence & Staff Admin Creation...")
     org_in = UserCreate(email="test.org@example.com", name="Karnataka State Academy", role="organization", password="password123")
     org_res = register(user_in=org_in, db=db)
-    assert org_res.role == "organization"
+    assert org_res["role"] == "organization"
 
     # Verify in DB
     org_user = db.query(User).filter(User.email == "test.org@example.com").first()
+    assert org_user is not None
     assert org_user.role == "organization"
     org_prof = db.query(OrganizationProfile).filter(OrganizationProfile.user_id == org_user.id).first()
     assert org_prof is not None
@@ -159,13 +161,14 @@ def run_all_tests():
     assert org_admin_member.role_in_org == "admin"
 
     # Test login
-    org_login_res = login(UserLogin(email="test.org@example.com", password="password123"), db=db)
-    org_token = org_login_res.access_token
+    org_login_res = login(credentials=UserLogin(email="test.org@example.com", password="password123"), db=db)
+    org_token = org_login_res["access_token"]
 
     current_org = get_user_by_token(org_token, db)
-    me_org = read_users_me(current_user=current_org, db=db)
-    assert me_org.role == "organization"
-    print("✓ TEST 3 PASSED: Organization registered, OrganizationProfile & admin member created, login token verified.")
+    me_org = get_current_user_profile(current_user=current_org, db=db)
+    assert me_org["role"] == "organization"
+    assert me_org["onboarding_completed"] is False
+    print("[PASS] TEST 3: Organization registered, OrganizationProfile & admin member created, login token verified.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -174,21 +177,21 @@ def run_all_tests():
     total += 1
     print("\n[TEST 4] Testing Role-Specific Onboarding Flow & Profile Updates...")
     # 4a. Athlete Onboarding
-    ath_update_data = {
-        "role": "Top-order batter",
-        "battingStyle": "Right-hand bat",
-        "bowlingStyle": "Right-arm off break",
-        "level": "State",
-        "location": "Bengaluru, Karnataka",
-        "currentTeam": "Karnataka U19",
-        "bio": "Aggressive top-order batsman with strong back-foot play.",
-    }
-    updated_ath = update_athlete(slug=ath_res.slug, athlete_in=ath_update_data, db=db, current_user=current_ath)
-    assert updated_ath.role == "Top-order batter"
-    assert updated_ath.level == "State"
+    ath_update_data = AthleteUpdate(
+        role="Top-order batter",
+        battingStyle="Right-hand bat",
+        bowlingStyle="Right-arm off break",
+        level="State",
+        location="Bengaluru, Karnataka",
+        currentTeam="Karnataka U19",
+        bio="Aggressive top-order batsman with strong back-foot play.",
+    )
+    updated_ath = update_athlete(slug=ath_res["slug"], athlete_in=ath_update_data, db=db, current_user=current_ath)
+    assert updated_ath["role"] == "Top-order batter"
+    assert updated_ath["level"] == "State"
     # Re-check onboarding_completed on /me
-    me_ath_updated = read_users_me(current_user=current_ath, db=db)
-    assert me_ath_updated.onboarding_completed is True
+    me_ath_updated = get_current_user_profile(current_user=current_ath, db=db)
+    assert me_ath_updated["onboarding_completed"] is True
 
     # 4b. Scout Onboarding
     scout_update_in = ScoutProfileUpdate(
@@ -201,10 +204,10 @@ def run_all_tests():
         bio="10+ years identifying pace bowling talent.",
     )
     updated_scout = update_my_scout_profile(profile_in=scout_update_in, db=db, current_user=current_scout)
-    assert updated_scout.designation == "Head of Scouting"
-    assert updated_scout.experience_years == 10
-    me_scout_updated = read_users_me(current_user=current_scout, db=db)
-    assert me_scout_updated.onboarding_completed is True
+    assert updated_scout["designation"] == "Head of Scouting"
+    assert updated_scout["experience_years"] == 10
+    me_scout_updated = get_current_user_profile(current_user=current_scout, db=db)
+    assert me_scout_updated["onboarding_completed"] is True
 
     # 4c. Organization Onboarding
     org_update_in = OrganizationProfileUpdate(
@@ -218,13 +221,13 @@ def run_all_tests():
         website="https://ksacademy.org",
         about="Premier state-of-the-art cricket high performance academy.",
     )
-    updated_org = update_my_organization_profile(profile_in=org_update_in, db=db, current_user=current_org)
-    assert updated_org.name == "Karnataka State Elite Academy"
-    assert updated_org.contact_email == "ramesh@ksacademy.org"
-    me_org_updated = read_users_me(current_user=current_org, db=db)
-    assert me_org_updated.onboarding_completed is True
+    updated_org = update_my_organization(org_in=org_update_in, db=db, current_user=current_org)
+    assert updated_org["name"] == "Karnataka State Elite Academy"
+    assert updated_org["contact_email"] == "ramesh@ksacademy.org"
+    me_org_updated = get_current_user_profile(current_user=current_org, db=db)
+    assert me_org_updated["onboarding_completed"] is True
 
-    print("✓ TEST 4 PASSED: Role-specific onboarding completes for Athlete, Scout, and Organization.")
+    print("[PASS] TEST 4: Role-specific onboarding completes for Athlete, Scout, and Organization.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -235,20 +238,25 @@ def run_all_tests():
     # Register Athlete 2
     ath2_in = UserCreate(email="attacker.athlete@example.com", name="Sneaky Player", role="athlete", password="password123")
     ath2_res = register(user_in=ath2_in, db=db)
-    ath2_login = login(UserLogin(email="attacker.athlete@example.com", password="password123"), db=db)
-    ath2_user = get_user_by_token(ath2_login.access_token, db)
+    ath2_login = login(credentials=UserLogin(email="attacker.athlete@example.com", password="password123"), db=db)
+    ath2_user = get_user_by_token(ath2_login["access_token"], db)
 
     # Athlete 2 attempts to edit Athlete 1's profile
     forbidden_caught = False
     try:
-        update_athlete(slug=ath_res.slug, athlete_in={"name": "Hacked Profile"}, db=db, current_user=ath2_user)
+        update_athlete(
+            slug=ath_res["slug"],
+            athlete_in=AthleteUpdate(name="Hacked Profile"),
+            db=db,
+            current_user=ath2_user,
+        )
     except HTTPException as e:
         if e.status_code == 403:
             forbidden_caught = True
             print(f"  -> Caught expected 403 Forbidden: {e.detail}")
 
     assert forbidden_caught, "Athlete 2 editing Athlete 1's profile MUST be blocked with 403 Forbidden"
-    print("✓ TEST 5 PASSED: Unauthorized cross-user profile modification strictly blocked with 403.")
+    print("[PASS] TEST 5: Unauthorized cross-user profile modification strictly blocked with 403.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -257,24 +265,24 @@ def run_all_tests():
     total += 1
     print("\n[TEST 6] Testing Scout Shortlist & Contact Outreach Permissions...")
     # Scout adds Athlete 1 to shortlist
-    sl_in = ScoutShortlistCreate(athlete_slug=ath_res.slug, notes="Top prospect for U19 tournament")
-    sl_item = add_to_shortlist(slug=ath_res.slug, item_in=sl_in, db=db, current_user=current_scout)
-    assert sl_item.athlete_slug == ath_res.slug
+    sl_in = ScoutShortlistCreate(athlete_slug=ath_res["slug"], notes="Top prospect for U19 tournament")
+    sl_item = add_to_shortlist(athlete_slug=ath_res["slug"], body=sl_in, db=db, current_user=current_scout)
+    assert sl_item["athlete_slug"] == ath_res["slug"]
 
-    # Verify duplicate shortlist attempt is handled cleanly
-    dup_caught = False
-    try:
-        add_to_shortlist(slug=ath_res.slug, item_in=sl_in, db=db, current_user=current_scout)
-    except HTTPException as e:
-        if e.status_code == 400:
-            dup_caught = True
-    assert dup_caught, "Duplicate shortlist addition must return 400"
+    # Verify idempotent shortlist addition (updates notes if already in shortlist)
+    sl_updated = add_to_shortlist(
+        athlete_slug=ath_res["slug"],
+        body=ScoutShortlistCreate(athlete_slug=ath_res["slug"], notes="Updated notes for U19 tournament"),
+        db=db,
+        current_user=current_scout,
+    )
+    assert sl_updated["notes"] == "Updated notes for U19 tournament"
 
     # Non-scout (Athlete) cannot call scout endpoints
     ath_scout_blocked = False
     try:
         # require_scout check
-        scout_guard = require_scout(ath_user)
+        require_scout(ath_user)
     except HTTPException as e:
         if e.status_code == 403:
             ath_scout_blocked = True
@@ -283,34 +291,33 @@ def run_all_tests():
 
     # Scout sends contact request to Athlete 1
     cr_in = ContactRequestCreate(
-        athlete_slug=ath_res.slug,
+        athlete_slug=ath_res["slug"],
         subject="Invitation to Academy Trials",
         message="We were impressed by your technique and invite you for our squad trials.",
     )
     cr_res = create_contact_request(request_in=cr_in, db=db, current_user=current_scout)
-    assert cr_res.status_code if hasattr(cr_res, "status_code") else 201
-    cr_id = cr_res.id
+    cr_id = cr_res["id"]
 
     # Athlete 1 reads contact requests
-    my_requests = read_my_contact_requests(db=db, current_user=current_ath)
+    my_requests = get_my_contact_requests(db=db, current_user=current_ath)
     assert len(my_requests) >= 1
-    assert any(r.id == cr_id for r in my_requests)
+    assert any(r["id"] == cr_id for r in my_requests)
 
     # Athlete 1 accepts request
     accepted = update_contact_request_status(
         request_id=cr_id,
-        update_in=ContactRequestUpdate(status="Accepted"),
+        status_update=ContactRequestUpdate(status="Accepted"),
         db=db,
         current_user=current_ath,
     )
-    assert accepted.status == "Accepted"
+    assert accepted["status"] == "Accepted"
 
     # Athlete 2 cannot modify Athlete 1's contact request
     ath2_cr_blocked = False
     try:
         update_contact_request_status(
             request_id=cr_id,
-            update_in=ContactRequestUpdate(status="Declined"),
+            status_update=ContactRequestUpdate(status="Declined"),
             db=db,
             current_user=ath2_user,
         )
@@ -320,9 +327,9 @@ def run_all_tests():
     assert ath2_cr_blocked, "Cross-athlete contact request update must return 403"
 
     # Scout removes from shortlist
-    remove_res = remove_from_shortlist(slug=ath_res.slug, db=db, current_user=current_scout)
-    assert remove_res.get("status") == "removed"
-    print("✓ TEST 6 PASSED: Scout shortlisting, contact requests, and athlete response permissions verified.")
+    remove_res = remove_from_shortlist(athlete_slug=ath_res["slug"], db=db, current_user=current_scout)
+    assert "removed" in remove_res.get("message", "").lower()
+    print("[PASS] TEST 6: Scout shortlisting, contact requests, and athlete response permissions verified.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -355,15 +362,15 @@ def run_all_tests():
 
     # Register Org B
     org_b_in = UserCreate(email="org_b@example.com", name="Rival Cricket Club", role="organization", password="password123")
-    org_b_res = register(user_in=org_b_in, db=db)
-    org_b_login = login(UserLogin(email="org_b@example.com", password="password123"), db=db)
-    current_org_b = get_user_by_token(org_b_login.access_token, db)
+    register(user_in=org_b_in, db=db)
+    org_b_login = login(credentials=UserLogin(email="org_b@example.com", password="password123"), db=db)
+    current_org_b = get_user_by_token(org_b_login["access_token"], db)
 
     # Org B attempts to update Org A's opportunity
     org_b_edit_blocked = False
     try:
         update_opportunity(
-            opportunity_id=opp_a.id,
+            id=opp_a.id,
             opp_in=OpportunityUpdate(title="Malicious Title"),
             db=db,
             current_user=current_org_b,
@@ -377,21 +384,21 @@ def run_all_tests():
     # Org B attempts to delete Org A's opportunity
     org_b_del_blocked = False
     try:
-        delete_opportunity(opportunity_id=opp_a.id, db=db, current_user=current_org_b)
+        delete_opportunity(id=opp_a.id, db=db, current_user=current_org_b)
     except HTTPException as e:
         if e.status_code == 403:
             org_b_del_blocked = True
     assert org_b_del_blocked, "Org B deleting Org A's opportunity must be blocked with 403"
 
     # Athlete 1 applies for Org A's opportunity
-    app_res = apply_for_opportunity(opportunity_id=opp_a.id, db=db, current_user=current_ath)
-    assert app_res.status == "New"
-    assert app_res.athlete_slug == ath_res.slug
+    app_res = apply_to_opportunity(id=opp_a.id, db=db, current_user=current_ath)
+    assert app_res["status"] == "New"
+    assert app_res["slug"] == ath_res["slug"]
 
     # Athlete 2 attempts to apply impersonating Athlete 1
     impersonate_blocked = False
     try:
-        apply_for_opportunity(opportunity_id=opp_a.id, athlete_slug=ath_res.slug, db=db, current_user=ath2_user)
+        apply_to_opportunity(id=opp_a.id, athlete_slug=ath_res["slug"], db=db, current_user=ath2_user)
     except HTTPException as e:
         if e.status_code == 403:
             impersonate_blocked = True
@@ -402,9 +409,9 @@ def run_all_tests():
     org_b_status_blocked = False
     try:
         update_applicant_status(
-            opportunity_id=opp_a.id,
-            athlete_slug=ath_res.slug,
-            update_in=ApplicantStatusUpdate(status="Declined"),
+            id=opp_a.id,
+            athlete_slug=ath_res["slug"],
+            status_update=ApplicationStatusUpdate(status="Declined"),
             db=db,
             current_user=current_org_b,
         )
@@ -415,14 +422,14 @@ def run_all_tests():
 
     # Org A successfully updates applicant status
     updated_app = update_applicant_status(
-        opportunity_id=opp_a.id,
-        athlete_slug=ath_res.slug,
-        update_in=ApplicantStatusUpdate(status="Shortlisted"),
+        id=opp_a.id,
+        athlete_slug=ath_res["slug"],
+        status_update=ApplicationStatusUpdate(status="Shortlisted"),
         db=db,
         current_user=current_org,
     )
-    assert updated_app.status == "Shortlisted"
-    print("✓ TEST 7 PASSED: Cross-organization opportunity and applicant permissions strictly enforced.")
+    assert updated_app["status"] == "Shortlisted"
+    print("[PASS] TEST 7: Cross-organization opportunity and applicant permissions strictly enforced.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -437,9 +444,9 @@ def run_all_tests():
     # Org A Admin adds coach as staff member
     staff_in = StaffMemberCreate(email="staff.coach@example.com", role_in_org="coach")
     staff_member = add_staff_member(staff_in=staff_in, db=db, current_user=current_org)
-    assert staff_member.email == "staff.coach@example.com"
-    assert staff_member.role_in_org == "coach"
-    member_id = staff_member.id
+    assert staff_member["email"] == "staff.coach@example.com"
+    assert staff_member["role_in_org"] == "coach"
+    member_id = staff_member["id"]
 
     # Org B attempts to remove Org A's staff member
     org_b_staff_del_blocked = False
@@ -452,12 +459,12 @@ def run_all_tests():
 
     # Org A Admin removes staff member
     del_res = remove_staff_member(member_id=member_id, db=db, current_user=current_org)
-    assert del_res.get("status") == "removed"
+    assert "removed" in del_res.get("message", "").lower()
 
     # Verify removed in DB
     db_member = db.query(OrganizationMember).filter(OrganizationMember.id == member_id).first()
     assert db_member is None
-    print("✓ TEST 8 PASSED: Multi-staff addition, cross-org boundary protection, and removal verified.")
+    print("[PASS] TEST 8: Multi-staff addition, cross-org boundary protection, and removal verified.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -490,7 +497,7 @@ def run_all_tests():
             bogus_caught = True
             print(f"  -> Caught expected 401 for bogus token: {e.detail}")
     assert bogus_caught, "Tampered token must raise 401"
-    print("✓ TEST 9 PASSED: Expired and tampered tokens rejected with 401 Unauthorized.")
+    print("[PASS] TEST 9: Expired and tampered tokens rejected with 401 Unauthorized.")
     passed += 1
 
     # -------------------------------------------------------------------------
@@ -500,11 +507,11 @@ def run_all_tests():
     print("\n[TEST 10] Testing Session Persistence & Role Reconstruction Directly from DB...")
     # Emulate client restart / refresh: /api/v1/auth/me called with valid token
     fresh_user = get_user_by_token(ath_token, db)
-    refreshed_me = read_users_me(current_user=fresh_user, db=db)
-    assert refreshed_me.id == ath_user.id
-    assert refreshed_me.role == "athlete"
-    assert refreshed_me.email == "test.athlete@example.com"
-    assert refreshed_me.onboarding_completed is True
+    refreshed_me = get_current_user_profile(current_user=fresh_user, db=db)
+    assert refreshed_me["id"] == ath_user.id
+    assert refreshed_me["role"] == "athlete"
+    assert refreshed_me["email"] == "test.athlete@example.com"
+    assert refreshed_me["onboarding_completed"] is True
 
     # Confirm authorization checks rely on DB, not client claims
     # If role in database changes, authorization immediately reflects database
@@ -524,7 +531,7 @@ def run_all_tests():
         if e.status_code == 403:
             ath_guard_failed = True
     assert ath_guard_failed, "Role check MUST reflect current database state immediately"
-    print("✓ TEST 10 PASSED: Role authorization verified against live DB on every request.")
+    print("[PASS] TEST 10: Role authorization verified against live DB on every request.")
     passed += 1
 
     print("\n" + "=" * 80)

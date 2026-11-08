@@ -64,7 +64,7 @@ def require_role(allowed_roles: List[str]):
     def role_checker(current_user: User = Depends(get_current_user)) -> User:
         user_role = (current_user.role or "").lower()
         allowed = [r.lower() for r in allowed_roles]
-        if user_role not in allowed and "admin" not in allowed and user_role != "admin":
+        if user_role not in allowed and user_role != "admin":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Operation not permitted for role '{current_user.role}'. Required: {allowed_roles}",
