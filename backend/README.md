@@ -148,7 +148,8 @@ This launches:
 - `api` on `http://localhost:8080` (container port 8000)
 - `web` on `http://localhost:3000`
 - `postgres` on `localhost:5433` (container port 5432)
-- `redis` on `localhost:6379`
+
+Docker Compose v2.24 or newer is required. `backend/.env` is optional for local startup; copy `backend/.env.example` to that path to configure Cloudinary or override backend defaults. The Compose database URL is set to the Postgres service automatically.
 
 ---
 

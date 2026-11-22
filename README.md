@@ -96,20 +96,32 @@ The goal is to develop evidence-based tools that complement coaching and athlete
 
 ## Getting Started
 
-### Prerequisites
+### Run the full application with Docker Compose (recommended)
 
-- Python 3.10+
-- PostgreSQL
-- Git
+Prerequisites: Docker Desktop with Docker Compose v2.24 or newer.
 
-### 1. Clone the repository
+From the repository root, start the frontend, API, and PostgreSQL database:
+
+```bash
+docker compose up --build
+```
+
+Open the app at `http://localhost:3000`. The API documentation is at `http://localhost:8080/docs`. The API initializes its schema and local demo records on first startup. Press `Ctrl+C` to stop the services; the PostgreSQL data volume is preserved.
+
+`backend/.env` is optional for local startup. To enable Cloudinary uploads, copy `backend/.env.example` to `backend/.env` and add your Cloudinary credentials. Do not use the development defaults for a public deployment.
+
+### Run the backend manually
+
+Prerequisites: Python 3.10+, PostgreSQL, and Git.
+
+1. Clone the repository:
 
 ```bash
 git clone https://github.com/unnkarm/orvynX.git
-cd ORVYN/backend
+cd orvynX/backend
 ```
 
-### 2. Create a virtual environment
+2. Create and activate a virtual environment:
 
 ```bash
 python -m venv venv
@@ -127,35 +139,28 @@ venv\Scripts\activate
 source venv/bin/activate
 ```
 
-### 3. Install dependencies
+3. Install dependencies and configure the backend:
 
 ```bash
 pip install -r requirements.txt
+cp .env.example .env
 ```
 
-### 4. Configure environment variables
-
-Create a `.env` file in the backend directory.
-
-```env
-DATABASE_URL=postgresql://username:password@localhost:5432/orvyn
-SECRET_KEY=your_secret_key
-CLOUDINARY_CLOUD_NAME=your_cloud_name
-CLOUDINARY_API_KEY=your_api_key
-CLOUDINARY_API_SECRET=your_api_secret
-```
-
-### 5. Run the application
+Update `DATABASE_URL` and `SECRET_KEY` in `.env`, then start the backend:
 
 ```bash
-uvicorn app.main:app --reload
+uvicorn main:app --reload
 ```
 
-Access the API documentation at:
+In a second terminal, start the frontend:
 
-```text
-http://127.0.0.1:8000/docs
+```bash
+cd web
+npm ci
+npm run dev
 ```
+
+For this manual workflow, the frontend defaults to the API at `http://localhost:8000`. Set `NEXT_PUBLIC_API_URL` in `web/.env.local` to override it.
 
 ## Development Roadmap
 

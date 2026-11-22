@@ -8,7 +8,6 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.database import SessionLocal
 from app.db.init_db import init_db
-from app.models.user import User
 
 
 @asynccontextmanager
@@ -16,16 +15,8 @@ async def lifespan(app: FastAPI):
     # Startup: ensure upload directory exists and database is initialized with initial seed
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     os.makedirs(settings.PERFORMANCE_VIDEO_DIR, exist_ok=True)
-    try:
-        db = SessionLocal()
-        try:
-            if not db.query(User).first():
-                init_db(db)
-        finally:
-            db.close()
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).warning(f"Database check during startup: {e}")
+    with SessionLocal() as db:
+        init_db(db)
     yield
     # Shutdown logic (if any)
 

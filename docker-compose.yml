@@ -5,6 +5,8 @@ services:
       context: ./web
       args:
         NEXT_PUBLIC_API_URL: http://localhost:8080
+    depends_on:
+      api: { condition: service_healthy }
     ports:
       - "3000:3000"
 
@@ -24,39 +26,25 @@ services:
       timeout: 3s
       retries: 10
 
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-
-  # Optional S3-compatible storage (Not needed - ORVYN uses Cloudinary for media storage).
-  # If needed in future, use Quay.io: image: quay.io/minio/minio:latest
-  # minio:
-  #   image: quay.io/minio/minio:latest
-  #   command: server /data --console-address ":9001"
-  #   environment:
-  #     MINIO_ROOT_USER: orvyn
-  #     MINIO_ROOT_PASSWORD: orvyn_dev_secret
-  #   ports:
-  #     - "9000:9000"
-  #     - "9001:9001"
-  #   volumes:
-  #     - miniodata:/data
-
   api:
     build: ./backend
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
     environment:
       - DATABASE_URL=postgresql://orvyn:orvyn_dev@postgres:5432/orvyn
     env_file:
-      - ./backend/.env
+      - path: ./backend/.env
+        required: false
     depends_on:
       postgres: { condition: service_healthy }
     ports: ["8080:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 45s
     volumes:
       - ./backend:/app
-      - ./backend/private_videos:/app/private_videos
 
 volumes:
   pgdata:
-  # miniodata:
