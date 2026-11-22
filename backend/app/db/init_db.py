@@ -13,114 +13,66 @@ from app.models.user import User
 logger = logging.getLogger(__name__)
 
 
+def _add_missing_columns(db: Session, table_name: str, new_columns: list[tuple[str, str]]) -> None:
+    bind_engine = db.get_bind() or engine
+    inspector = inspect(bind_engine)
+    existing_columns = {column["name"] for column in inspector.get_columns(table_name)}
+    for column_name, column_type in new_columns:
+        if column_name not in existing_columns:
+            db.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} {column_type}"))
+            db.commit()
+            existing_columns.add(column_name)
+
+
 def _upgrade_schema(db: Session) -> None:
-    """Safely apply schema additions to existing SQLite / Postgres tables using the current session."""
-    try:
-        bind_engine = db.get_bind() or engine
-        inspector = inspect(bind_engine)
-        tables = inspector.get_table_names()
+    """Apply missing columns to existing SQLite or PostgreSQL tables."""
+    inspector = inspect(db.get_bind() or engine)
+    tables = set(inspector.get_table_names())
+    schema_additions = {
+        "athletes": [
+            ("gender", "VARCHAR(50)"),
+            ("date_of_birth", "VARCHAR(50)"),
+            ("primary_sport", "VARCHAR(50) DEFAULT 'Cricket'"),
+            ("current_team", "VARCHAR(255)"),
+            ("visibility", "VARCHAR(50) DEFAULT 'public'"),
+            ("show_age", "BOOLEAN DEFAULT TRUE"),
+            ("show_dob", "BOOLEAN DEFAULT FALSE"),
+            ("primary_format", "VARCHAR(50) DEFAULT 'T20'"),
+            ("years_of_experience", "INTEGER DEFAULT 0"),
+            ("preferred_position", "VARCHAR(100)"),
+            ("highest_score", "VARCHAR(50)"),
+            ("bowling_avg", "FLOAT DEFAULT 0.0"),
+            ("best_bowling", "VARCHAR(50)"),
+            ("catches", "INTEGER DEFAULT 0"),
+            ("stumpings", "INTEGER DEFAULT 0"),
+            ("stats_source", "VARCHAR(255) DEFAULT 'Self-reported'"),
+            ("stats_verified", "BOOLEAN DEFAULT FALSE"),
+            ("updated_at", "TIMESTAMP"),
+        ],
+        "achievements": [
+            ("description", "TEXT"),
+            ("category", "VARCHAR(50) DEFAULT 'Tournament participation'"),
+            ("created_at", "TIMESTAMP"),
+        ],
+        "career_entries": [
+            ("role_in_team", "VARCHAR(100)"),
+            ("created_at", "TIMESTAMP"),
+        ],
+        "opportunities": [
+            ("organization_id", "INTEGER"),
+            ("created_by_user_id", "INTEGER"),
+        ],
+        "applications": [
+            ("athlete_user_id", "INTEGER"),
+        ],
+        "movement_metrics": [
+            ("details", "JSON DEFAULT '{}'"),
+        ],
+    }
 
-        if "athletes" in tables:
-            existing_cols = {col["name"] for col in inspector.get_columns("athletes")}
-            new_cols = [
-                ("gender", "VARCHAR(50)"),
-                ("date_of_birth", "VARCHAR(50)"),
-                ("primary_sport", "VARCHAR(50) DEFAULT 'Cricket'"),
-                ("current_team", "VARCHAR(255)"),
-                ("visibility", "VARCHAR(50) DEFAULT 'public'"),
-                ("show_age", "BOOLEAN DEFAULT 1"),
-                ("show_dob", "BOOLEAN DEFAULT 0"),
-                ("primary_format", "VARCHAR(50) DEFAULT 'T20'"),
-                ("years_of_experience", "INTEGER DEFAULT 0"),
-                ("preferred_position", "VARCHAR(100)"),
-                ("highest_score", "VARCHAR(50)"),
-                ("bowling_avg", "FLOAT DEFAULT 0.0"),
-                ("best_bowling", "VARCHAR(50)"),
-                ("catches", "INTEGER DEFAULT 0"),
-                ("stumpings", "INTEGER DEFAULT 0"),
-                ("stats_source", "VARCHAR(255) DEFAULT 'Self-reported'"),
-                ("stats_verified", "BOOLEAN DEFAULT 0"),
-                ("updated_at", "DATETIME"),
-            ]
-            for col_name, col_type in new_cols:
-                if col_name not in existing_cols:
-                    try:
-                        db.execute(text(f"ALTER TABLE athletes ADD COLUMN {col_name} {col_type}"))
-                        db.commit()
-                    except Exception as e:
-                        db.rollback()
-                        logger.debug(f"Column {col_name} addition skipped: {e}")
-
-        if "achievements" in tables:
-            existing_cols = {col["name"] for col in inspector.get_columns("achievements")}
-            new_cols = [
-                ("description", "TEXT"),
-                ("category", "VARCHAR(50) DEFAULT 'Tournament participation'"),
-                ("created_at", "DATETIME"),
-            ]
-            for col_name, col_type in new_cols:
-                if col_name not in existing_cols:
-                    try:
-                        db.execute(text(f"ALTER TABLE achievements ADD COLUMN {col_name} {col_type}"))
-                        db.commit()
-                    except Exception as e:
-                        db.rollback()
-                        logger.debug(f"Column {col_name} addition skipped: {e}")
-
-        if "career_entries" in tables:
-            existing_cols = {col["name"] for col in inspector.get_columns("career_entries")}
-            new_cols = [
-                ("role_in_team", "VARCHAR(100)"),
-                ("created_at", "DATETIME"),
-            ]
-            for col_name, col_type in new_cols:
-                if col_name not in existing_cols:
-                    try:
-                        db.execute(text(f"ALTER TABLE career_entries ADD COLUMN {col_name} {col_type}"))
-                        db.commit()
-                    except Exception as e:
-                        db.rollback()
-                        logger.debug(f"Column {col_name} addition skipped: {e}")
-        if "opportunities" in tables:
-            existing_cols = {col["name"] for col in inspector.get_columns("opportunities")}
-            new_cols = [
-                ("organization_id", "INTEGER"),
-                ("created_by_user_id", "INTEGER"),
-            ]
-            for col_name, col_type in new_cols:
-                if col_name not in existing_cols:
-                    try:
-                        db.execute(text(f"ALTER TABLE opportunities ADD COLUMN {col_name} {col_type}"))
-                        db.commit()
-                    except Exception as e:
-                        db.rollback()
-                        logger.debug(f"Column {col_name} addition skipped: {e}")
-
-        if "applications" in tables:
-            existing_cols = {col["name"] for col in inspector.get_columns("applications")}
-            new_cols = [
-                ("athlete_user_id", "INTEGER"),
-            ]
-            for col_name, col_type in new_cols:
-                if col_name not in existing_cols:
-                    try:
-                        db.execute(text(f"ALTER TABLE applications ADD COLUMN {col_name} {col_type}"))
-                        db.commit()
-                    except Exception as e:
-                        db.rollback()
-                        logger.debug(f"Column {col_name} addition skipped: {e}")
-
-        if "movement_metrics" in tables:
-            existing_cols = {col["name"] for col in inspector.get_columns("movement_metrics")}
-            if "details" not in existing_cols:
-                try:
-                    db.execute(text("ALTER TABLE movement_metrics ADD COLUMN details JSON DEFAULT '{}'"))
-                    db.commit()
-                except Exception as e:
-                    db.rollback()
-                    logger.debug(f"Column details addition skipped: {e}")
-    except Exception as err:
-        logger.warning(f"Schema upgrade inspection encountered error: {err}")
+    for table_name, new_columns in schema_additions.items():
+        if table_name in tables:
+            _add_missing_columns(db, table_name, new_columns)
 
 
 def init_db(db: Session) -> None:
