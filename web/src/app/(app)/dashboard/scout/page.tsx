@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import PageHead from "@/components/PageHead";
-import { athletes, posts } from "@/lib/mock";
+import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { ContactRequest, ScoutProfile, ScoutShortlistItem } from "@/lib/types";
+import type { Athlete, ContactRequest, Post, ScoutProfile, ScoutShortlistItem } from "@/lib/types";
 
 export default function ScoutDashboardPage() {
   const { session, ready } = useSession();
@@ -14,6 +14,8 @@ export default function ScoutDashboardPage() {
   const [scoutProfile, setScoutProfile] = useState<ScoutProfile | null>(null);
   const [shortlist, setShortlist] = useState<ScoutShortlistItem[]>([]);
   const [contactRequests, setContactRequests] = useState<ContactRequest[]>([]);
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
 
@@ -26,48 +28,34 @@ export default function ScoutDashboardPage() {
 
   useEffect(() => {
     if (!ready) return;
-
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-
-    // 1. Fetch scout profile
-    fetch(`${base}/api/v1/scouts/me`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) setScoutProfile(data);
+    let active = true;
+    Promise.all([
+      api<ScoutProfile>("/api/v1/scouts/me"),
+      api<ScoutShortlistItem[]>("/api/v1/scouts/shortlist"),
+      api<ContactRequest[]>("/api/v1/scouts/contact-requests"),
+      api<Athlete[]>("/api/v1/athletes/"),
+      api<Post[]>("/api/v1/community/posts"),
+    ])
+      .then(([profile, saved, requests, profiles, feed]) => {
+        if (!active) return;
+        setScoutProfile(profile);
+        setShortlist(saved);
+        setContactRequests(requests);
+        setAthletes(profiles);
+        setPosts(feed);
       })
-      .catch(() => {});
+      .catch((err: Error) => {
+        if (active) setNotice(err.message || "Could not load scout data.");
+      });
 
-    // 2. Fetch shortlist from backend
-    fetch(`${base}/api/v1/scouts/shortlist`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data)) setShortlist(data);
-      })
-      .catch(() => {});
-
-    // 3. Fetch contact requests from backend
-    fetch(`${base}/api/v1/scouts/contact-requests`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data)) setContactRequests(data);
-      })
-      .catch(() => {});
-
-    // 4. Load recently viewed from storage
     try {
       const stored = localStorage.getItem("orvyn.recently_viewed");
-      if (stored) {
-        setRecentlyViewed(JSON.parse(stored));
-      } else {
-        // default to top candidates
-        setRecentlyViewed(["aarav-sen", "meera-iyer", "rohan-gill"]);
-      }
-    } catch {
-      setRecentlyViewed(["aarav-sen", "meera-iyer", "rohan-gill"]);
+      if (stored) setRecentlyViewed(JSON.parse(stored));
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not read recently viewed athletes.");
     }
-  }, [ready, session?.token]);
+    return () => { active = false; };
+  }, [ready, session?.token, session?.userId]);
 
   // Authentication & Authorization checks
   if (ready && !session) {
@@ -106,20 +94,14 @@ export default function ScoutDashboardPage() {
   const orgName = scoutProfile?.organization || "Talent Radar";
 
   async function handleRemoveShortlist(slug: string) {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-
-    setShortlist((prev) => prev.filter((item) => item.athlete_slug !== slug));
-
     try {
-      await fetch(`${base}/api/v1/scouts/shortlist/${slug}`, {
-        method: "DELETE",
-        headers,
-      });
+      await api(`/api/v1/scouts/shortlist/${encodeURIComponent(slug)}`, { method: "DELETE" });
+      setShortlist((prev) => prev.filter((item) => item.athlete_slug !== slug));
       setNotice(`Removed ${slug} from your shortlist.`);
       setTimeout(() => setNotice(""), 3000);
-    } catch {}
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not remove athlete from your shortlist.");
+    }
   }
 
   async function handleSendContactRequest(e: React.FormEvent) {
@@ -131,37 +113,22 @@ export default function ScoutDashboardPage() {
     setContactSending(true);
 
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-      const headers = {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-
-      const res = await fetch(`${base}/api/v1/scouts/contact-requests`, {
+      const newReq = await api<ContactRequest>("/api/v1/scouts/contact-requests", {
         method: "POST",
-        headers,
         body: JSON.stringify({
           athlete_slug: targetAthleteSlug,
           subject: contactSubject.trim(),
           message: contactMessage.trim(),
         }),
       });
-
-      if (res.ok) {
-        const newReq = await res.json();
-        setContactRequests([newReq, ...contactRequests]);
-        setTargetAthleteSlug(null);
-        setContactSubject("");
-        setContactMessage("");
-        setNotice(`Outreach request dispatched to ${targetAthleteSlug}.`);
-        setTimeout(() => setNotice(""), 4000);
-      } else {
-        const errJson = await res.json().catch(() => null);
-        setContactError(errJson?.detail || "Could not send outreach request.");
-      }
-    } catch (err: any) {
-      setContactError(err?.message || "Error submitting contact request.");
+      setContactRequests((previous) => [newReq, ...previous]);
+      setTargetAthleteSlug(null);
+      setContactSubject("");
+      setContactMessage("");
+      setNotice(`Outreach request dispatched to ${targetAthleteSlug}.`);
+      setTimeout(() => setNotice(""), 4000);
+    } catch (err) {
+      setContactError(err instanceof Error ? err.message : "Error submitting contact request.");
     } finally {
       setContactSending(false);
     }
@@ -375,6 +342,7 @@ export default function ScoutDashboardPage() {
               <span className="tag plain">Recent</span>
             </div>
             <div className="stack" style={{ marginTop: ".75rem" }}>
+              {recentlyViewedAthletes.length === 0 && <p className="muted small">Recently viewed profiles will appear here.</p>}
               {recentlyViewedAthletes.map((a) => (
                 <div key={a.slug} className="row between" style={{ padding: ".4rem 0", borderBottom: "1px solid var(--line)" }}>
                   <div className="row">

@@ -1,5 +1,4 @@
 # Local development stack for Orvyn.
-# The api and worker services are commented out until the FastAPI backend exists.
 services:
   web:
     build:

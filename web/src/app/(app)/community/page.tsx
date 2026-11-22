@@ -5,7 +5,7 @@ import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import Avatar from "@/components/Avatar";
 import type { Athlete, Post, PostKind } from "@/lib/types";
-import { api, apiBase } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
 type Comment = {
@@ -86,16 +86,11 @@ export default function Community() {
       if (media) {
         const formData = new FormData();
         formData.append("file", media);
-        const response = await fetch(`${apiBase}/api/v1/community/media`, {
+        const uploaded = await api<{ url: string }>("/api/v1/community/media", {
           method: "POST",
-          headers: { Authorization: `Bearer ${session.token}` },
           body: formData,
         });
-        if (!response.ok) {
-          const data = await response.json().catch(() => null);
-          throw new Error(data?.detail || "Media upload failed.");
-        }
-        mediaUrl = (await response.json()).url;
+        mediaUrl = uploaded.url;
       }
       const newPost = await api<Post>("/api/v1/community/posts", {
         method: "POST",

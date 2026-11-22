@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "@/lib/session";
 import type { UserRole } from "@/lib/types";
+import { api } from "@/lib/api";
 import Logo from "@/components/Logo";
 
 const ROLES: { id: UserRole; label: string }[] = [
@@ -34,21 +35,22 @@ function AuthForm() {
     setLoading(true);
 
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      const endpoint = mode === "signup" ? `${base}/api/v1/auth/register` : `${base}/api/v1/auth/login`;
       const payload = mode === "signup"
         ? { email, name: name.trim(), role, password }
         : { email, password };
 
-      const res = await fetch(endpoint, {
+      const data = await api<{
+        access_token: string;
+        role: UserRole;
+        name: string;
+        slug?: string;
+        user_id: number;
+      }>(mode === "signup" ? "/api/v1/auth/register" : "/api/v1/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json().catch(() => null);
-
-      if (res.ok && data?.access_token) {
+      if (data.access_token) {
         signIn({
           role: (data.role || role) as UserRole,
           name: data.name || name.trim() || email.split("@")[0],
@@ -64,15 +66,10 @@ function AuthForm() {
           router.push("/dashboard");
         }
         return;
-      } else {
-        if (data?.detail) {
-          setError(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
-        } else {
-          setError(mode === "signup" ? "Could not create account. Please check your inputs." : "Incorrect email or password.");
-        }
       }
-    } catch {
-      setError("Unable to connect to the authentication server. Please ensure the backend is running.");
+      setError(mode === "signup" ? "Could not create account. Please check your inputs." : "Incorrect email or password.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to connect to the authentication server.");
     } finally {
       setLoading(false);
     }

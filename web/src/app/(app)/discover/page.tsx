@@ -5,18 +5,19 @@ import Link from "next/link";
 import PageHead from "@/components/PageHead";
 import Avatar from "@/components/Avatar";
 import { activeSport } from "@/lib/cricket";
-import { athletes } from "@/lib/mock";
-import type { AgeCategory, PlayingLevel } from "@/lib/types";
+import { api } from "@/lib/api";
+import { useSession } from "@/lib/session";
+import type { AgeCategory, Athlete, PlayingLevel, ScoutShortlistItem } from "@/lib/types";
 
 const AGE_CATS: AgeCategory[] = ["Under 14", "Under 16", "Under 19", "Under 23", "Senior"];
 const LEVELS: PlayingLevel[] = ["School", "Club", "District", "State", "Academy", "Professional"];
 
 const SORTS = {
-  runs: { label: "Runs", get: (a: (typeof athletes)[number]) => a.stats.runs },
-  battingAvg: { label: "Batting average", get: (a: (typeof athletes)[number]) => a.stats.battingAvg },
-  strikeRate: { label: "Strike rate", get: (a: (typeof athletes)[number]) => a.stats.strikeRate },
-  wickets: { label: "Wickets", get: (a: (typeof athletes)[number]) => a.stats.wickets },
-  followers: { label: "Followers", get: (a: (typeof athletes)[number]) => a.followers },
+  runs: { label: "Runs", get: (a: Athlete) => a.stats.runs },
+  battingAvg: { label: "Batting average", get: (a: Athlete) => a.stats.battingAvg },
+  strikeRate: { label: "Strike rate", get: (a: Athlete) => a.stats.strikeRate },
+  wickets: { label: "Wickets", get: (a: Athlete) => a.stats.wickets },
+  followers: { label: "Followers", get: (a: Athlete) => a.followers },
 } as const;
 type SortKey = keyof typeof SORTS;
 
@@ -26,47 +27,64 @@ const initial = {
 };
 
 export default function Discover() {
+  const { session } = useSession();
   const [f, setF] = useState(initial);
   const [sort, setSort] = useState<SortKey>("runs");
   const set = <K extends keyof typeof initial>(k: K, v: (typeof initial)[K]) => setF((p) => ({ ...p, [k]: v }));
 
   const batting = activeSport.styleGroups.find((g) => g.key === "battingStyle")!;
   const bowling = activeSport.styleGroups.find((g) => g.key === "bowlingStyle")!;
-  const tournaments = useMemo(() => Array.from(new Set(athletes.flatMap((a) => a.tournaments))).sort(), []);
-
-  const [athletesList, setAthletesList] = useState(athletes);
+  const [athletesList, setAthletesList] = useState<Athlete[]>([]);
   const [shortlisted, setShortlisted] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [busySlug, setBusySlug] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const canShortlist = session?.role === "scout" || session?.role === "coach" || session?.role === "admin";
+  const tournaments = useMemo(() => Array.from(new Set(athletesList.flatMap((a) => a.tournaments))).sort(), [athletesList]);
 
-  // Load live athlete records from backend or use mock data
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("orvyn.shortlist");
-      if (stored) setShortlisted(new Set(JSON.parse(stored)));
-    } catch {}
-
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    fetch(`${base}/api/v1/athletes`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data) && data.length > 0) {
-          setAthletesList(data);
-        }
+    let active = true;
+    setLoading(true);
+    setError("");
+    Promise.all([
+      api<Athlete[]>("/api/v1/athletes/"),
+      canShortlist ? api<ScoutShortlistItem[]>("/api/v1/scouts/shortlist") : Promise.resolve([]),
+    ])
+      .then(([profiles, shortlist]) => {
+        if (!active) return;
+        setAthletesList(profiles);
+        setShortlisted(new Set(shortlist.map((item) => item.athlete_slug)));
       })
-      .catch(() => {
-        /* backend offline, mock used */
+      .catch((err: Error) => {
+        if (active) setError(err.message || "Could not load athletes.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-  }, []);
+    return () => { active = false; };
+  }, [canShortlist, session?.token, session?.userId]);
 
-  function toggleShortlist(slug: string) {
-    setShortlisted((prev) => {
-      const next = new Set(prev);
-      if (next.has(slug)) next.delete(slug);
-      else next.add(slug);
-      try {
-        localStorage.setItem("orvyn.shortlist", JSON.stringify(Array.from(next)));
-      } catch {}
-      return next;
-    });
+  async function toggleShortlist(slug: string) {
+    if (!canShortlist) return;
+    setBusySlug(slug);
+    setError("");
+    try {
+      if (shortlisted.has(slug)) {
+        await api(`/api/v1/scouts/shortlist/${encodeURIComponent(slug)}`, { method: "DELETE" });
+        setShortlisted((prev) => {
+          const next = new Set(prev);
+          next.delete(slug);
+          return next;
+        });
+      } else {
+        await api(`/api/v1/scouts/shortlist/${encodeURIComponent(slug)}`, { method: "POST" });
+        setShortlisted((prev) => new Set(prev).add(slug));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update your shortlist.");
+    } finally {
+      setBusySlug(null);
+    }
   }
 
   const results = useMemo(() => {
@@ -133,7 +151,7 @@ export default function Discover() {
         <section aria-labelledby="results" className="stack">
           <div className="row between">
             <h2 id="results" style={{ fontSize: "1.2rem" }} aria-live="polite">
-              {results.length} of {athletes.length} athletes
+              {results.length} of {athletesList.length} athletes
             </h2>
             <label className="row" style={{ gap: ".5rem" }}>
               <span className="small">Sort by</span>
@@ -143,8 +161,13 @@ export default function Discover() {
             </label>
           </div>
 
+          {error && <p className="caveat" role="alert">{error}</p>}
+          {loading && <p className="muted" role="status">Loading athletes…</p>}
+          {!loading && !error && athletesList.length === 0 && (
+            <div className="panel"><strong>No athlete profiles are available yet.</strong></div>
+          )}
           {results.length === 0 && (
-            <div className="panel">
+            !loading && athletesList.length > 0 && <div className="panel">
               <strong>No athletes match these filters.</strong>
               <p className="muted">Remove a filter or lower the minimum statistics to widen the search.</p>
             </div>
@@ -174,9 +197,11 @@ export default function Discover() {
                   <button
                     className={shortlisted.has(a.slug) ? "btn small" : "btn small secondary"}
                     onClick={() => toggleShortlist(a.slug)}
+                    disabled={!canShortlist || busySlug === a.slug}
                     aria-pressed={shortlisted.has(a.slug)}
+                    title={canShortlist ? undefined : "Sign in as a scout or coach to manage shortlists"}
                   >
-                    {shortlisted.has(a.slug) ? "Shortlisted" : "Shortlist"}
+                    {busySlug === a.slug ? "Saving…" : shortlisted.has(a.slug) ? "Shortlisted" : "Shortlist"}
                   </button>
                 </div>
               </article>

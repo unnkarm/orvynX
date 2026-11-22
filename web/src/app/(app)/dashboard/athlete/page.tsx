@@ -2,54 +2,56 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import PageHead from "@/components/PageHead";
-import { athleteBySlug, athletes, posts } from "@/lib/mock";
+import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { ApplicationRecord, Athlete, Opportunity } from "@/lib/types";
+import type { ApplicationRecord, Athlete, Opportunity, Post } from "@/lib/types";
 
 export default function AthleteDashboardPage() {
-  const router = useRouter();
   const { session, ready } = useSession();
 
   const [athleteProfile, setAthleteProfile] = useState<Athlete | null>(null);
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     if (!ready) return;
+    if (!session) {
+      setLoading(false);
+      return;
+    }
 
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-
-    // 1. Fetch own athlete profile
-    fetch(`${base}/api/v1/athletes/me`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) setAthleteProfile(data);
+    let active = true;
+    setLoading(true);
+    setError("");
+    Promise.all([
+      api<Athlete>("/api/v1/athletes/me"),
+      api<ApplicationRecord[]>("/api/v1/opportunities/applications/me"),
+      api<Opportunity[]>("/api/v1/opportunities/"),
+      api<Athlete[]>("/api/v1/athletes/"),
+      api<Post[]>("/api/v1/community/posts"),
+    ])
+      .then(([profile, submitted, listings, profiles, feed]) => {
+        if (!active) return;
+        setAthleteProfile(profile);
+        setApplications(submitted);
+        setOpportunities(listings);
+        setAthletes(profiles);
+        setPosts(feed);
       })
-      .catch(() => {});
-
-    // 2. Fetch athlete's submitted applications
-    fetch(`${base}/api/v1/opportunities/applications/me`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data)) setApplications(data);
+      .catch((err: Error) => {
+        if (active) setError(err.message || "Could not load your dashboard.");
       })
-      .catch(() => {});
-
-    // 3. Fetch recommended opportunities
-    fetch(`${base}/api/v1/opportunities`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data)) setOpportunities(data);
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [ready, session?.token]);
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [ready, session?.token, session?.userId]);
 
   // Authentication & Authorization checks
   if (ready && !session) {
@@ -102,6 +104,8 @@ export default function AthleteDashboardPage() {
 
   return (
     <>
+      {error && <p className="caveat" role="alert">{error}</p>}
+      {loading && <p className="muted" role="status">Loading your dashboard…</p>}
       <PageHead
         title={`Welcome back, ${displayName.split(" ")[0]}`}
         intro="Your sporting identity, performance analytics, network activity and opportunity tracking."
@@ -285,12 +289,13 @@ export default function AthleteDashboardPage() {
             <h2 id="activity-heading">Network Activity</h2>
             <div className="stack" style={{ marginTop: ".75rem" }}>
               {posts.slice(0, 2).map((p) => {
-                const a = athleteBySlug(p.authorSlug) || { name: p.authorSlug };
+                const a = athletes.find((athlete) => athlete.slug === p.authorSlug);
+                const name = a?.name || p.authorSlug.replaceAll("-", " ");
                 return (
                   <div key={p.id} className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
-                    <Avatar name={a.name} />
+                    <Avatar name={name} />
                     <div>
-                      <strong>{a.name}</strong> <span className="muted small">{p.when}</span>
+                      <strong>{name}</strong> <span className="muted small">{p.when}</span>
                       <p className="small">{p.body}</p>
                     </div>
                   </div>

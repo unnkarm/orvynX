@@ -145,9 +145,10 @@ From the root directory:
 docker compose up --build
 ```
 This launches:
-- `api` on `http://localhost:8000`
+- `api` on `http://localhost:8080` (container port 8000)
 - `web` on `http://localhost:3000`
-- `postgres` on `5432`
+- `postgres` on `localhost:5433` (container port 5432)
+- `redis` on `localhost:6379`
 
 ---
 

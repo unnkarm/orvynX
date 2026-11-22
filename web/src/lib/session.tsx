@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import type { UserRole } from "./types";
+import { apiBase } from "./api";
 
 export interface Session {
   role: UserRole;
@@ -79,8 +80,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
 
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      const res = await fetch(`${base}/api/v1/auth/me`, {
+      const res = await fetch(`${apiBase}/api/v1/auth/me`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },

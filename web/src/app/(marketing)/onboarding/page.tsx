@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { activeSport } from "@/lib/cricket";
+import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import type { AgeCategory, PlayingLevel, UserRole } from "@/lib/types";
 import Logo from "@/components/Logo";
@@ -114,13 +115,6 @@ export default function OnboardingPage() {
 
     setLoading(true);
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-      const headers = {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-
       const payload = {
         primarySport: athForm.sport,
         role: athForm.role,
@@ -135,16 +129,15 @@ export default function OnboardingPage() {
         tournaments: athForm.tournaments ? athForm.tournaments.split(",").map((t) => t.trim()) : [],
       };
 
-      await fetch(`${base}/api/v1/athletes/me`, {
+      await api("/api/v1/athletes/me", {
         method: "PUT",
-        headers,
         body: JSON.stringify(payload),
       });
 
       await refreshSession();
       router.push("/dashboard/athlete");
-    } catch (err: any) {
-      setError(err?.message || "Failed to save athlete profile.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save athlete profile.");
     } finally {
       setLoading(false);
     }
@@ -159,13 +152,6 @@ export default function OnboardingPage() {
     setLoading(true);
 
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-      const headers = {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-
       const payload = {
         designation: scoutForm.designation,
         organization: scoutForm.organization || "Independent",
@@ -176,21 +162,15 @@ export default function OnboardingPage() {
         bio: scoutForm.bio,
       };
 
-      const res = await fetch(`${base}/api/v1/scouts/me`, {
+      await api("/api/v1/scouts/me", {
         method: "PUT",
-        headers,
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        throw new Error(errJson?.detail || "Failed to update scout profile.");
-      }
-
       await refreshSession();
       router.push("/dashboard/scout");
-    } catch (err: any) {
-      setError(err?.message || "Error saving scout profile.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error saving scout profile.");
     } finally {
       setLoading(false);
     }
@@ -205,13 +185,6 @@ export default function OnboardingPage() {
     setLoading(true);
 
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-      const headers = {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-
       const payload = {
         name: orgForm.name,
         org_type: orgForm.orgType,
@@ -224,21 +197,15 @@ export default function OnboardingPage() {
         about: orgForm.about,
       };
 
-      const res = await fetch(`${base}/api/v1/organizations/me`, {
+      await api("/api/v1/organizations/me", {
         method: "PUT",
-        headers,
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        throw new Error(errJson?.detail || "Failed to update organization profile.");
-      }
-
       await refreshSession();
       router.push("/dashboard/organization");
-    } catch (err: any) {
-      setError(err?.message || "Error saving organization profile.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error saving organization profile.");
     } finally {
       setLoading(false);
     }

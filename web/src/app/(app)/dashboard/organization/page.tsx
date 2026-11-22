@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import PageHead from "@/components/PageHead";
-import { athletes } from "@/lib/mock";
+import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { ApplicationRecord, Opportunity, OpportunityType, OrganizationProfile, StaffMember } from "@/lib/types";
+import type { ApplicationRecord, Athlete, Opportunity, OpportunityType, OrganizationProfile, StaffMember } from "@/lib/types";
 
 const TYPES: OpportunityType[] = [
   "Trial",
@@ -23,6 +23,8 @@ export default function OrganizationDashboardPage() {
   const [listings, setListings] = useState<Opportunity[]>([]);
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [staffMembers, setStaffMembers] = useState<StaffMember[]>([]);
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [backendError, setBackendError] = useState("");
 
   // Publish opportunity form state
   const [title, setTitle] = useState("");
@@ -46,52 +48,29 @@ export default function OrganizationDashboardPage() {
 
   useEffect(() => {
     if (!ready) return;
-
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-
-    // 1. Fetch organization profile
-    fetch(`${base}/api/v1/organizations/me`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data) {
-          setOrgProfile(data);
-          setLocation(data.location || "India");
-        }
+    let active = true;
+    setBackendError("");
+    Promise.all([
+      api<OrganizationProfile>("/api/v1/organizations/me"),
+      api<Opportunity[]>("/api/v1/opportunities/"),
+      api<ApplicationRecord[]>("/api/v1/organizations/applications"),
+      api<StaffMember[]>("/api/v1/organizations/staff"),
+      api<Athlete[]>("/api/v1/athletes/"),
+    ])
+      .then(([profile, opportunities, receivedApplications, staff, profiles]) => {
+        if (!active) return;
+        setOrgProfile(profile);
+        setLocation(profile.location || "India");
+        setListings(opportunities);
+        setApplications(receivedApplications);
+        setStaffMembers(staff);
+        setAthletes(profiles);
       })
-      .catch(() => {});
-
-    // 2. Fetch opportunities
-    fetch(`${base}/api/v1/opportunities`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data)) {
-          setListings(data);
-        }
-      })
-      .catch(() => {});
-
-    // 3. Fetch applications for this organization
-    fetch(`${base}/api/v1/organizations/applications`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data)) {
-          setApplications(data);
-        }
-      })
-      .catch(() => {});
-
-    // 4. Fetch staff members
-    fetch(`${base}/api/v1/organizations/staff`, { headers })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data)) {
-          setStaffMembers(data);
-        }
-      })
-      .catch(() => {});
-  }, [ready, session?.token]);
+      .catch((err: Error) => {
+        if (active) setBackendError(err.message || "Could not load organization data.");
+      });
+    return () => { active = false; };
+  }, [ready, session?.token, session?.userId]);
 
   // Authentication & Authorization checks
   if (ready && !session) {
@@ -138,16 +117,8 @@ export default function OrganizationDashboardPage() {
     setPublishing(true);
 
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-      const headers = {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-
-      const res = await fetch(`${base}/api/v1/opportunities`, {
+      const newOpp = await api<Opportunity>("/api/v1/opportunities/", {
         method: "POST",
-        headers,
         body: JSON.stringify({
           title: title.trim(),
           type,
@@ -158,21 +129,14 @@ export default function OrganizationDashboardPage() {
           summary: summary.trim() || `Official ${type.toLowerCase()} published by ${displayName}.`,
         }),
       });
-
-      if (res.ok) {
-        const newOpp = await res.json();
-        setListings([newOpp, ...listings]);
-        setTitle("");
-        setDeadline("");
-        setSummary("");
-        setPubNotice(type === "Sponsorship" ? "Submitted for review. Sponsorships go live upon vetting." : "Listing published successfully!");
-        setTimeout(() => setPubNotice(""), 4000);
-      } else {
-        const errJson = await res.json().catch(() => null);
-        setPubError(errJson?.detail || "Could not publish opportunity.");
-      }
-    } catch (err: any) {
-      setPubError(err?.message || "Failed to publish listing.");
+      setListings((previous) => [newOpp, ...previous]);
+      setTitle("");
+      setDeadline("");
+      setSummary("");
+      setPubNotice(type === "Sponsorship" ? "Submitted for review. Sponsorships go live upon vetting." : "Listing published successfully!");
+      setTimeout(() => setPubNotice(""), 4000);
+    } catch (err) {
+      setPubError(err instanceof Error ? err.message : "Failed to publish listing.");
     } finally {
       setPublishing(false);
     }
@@ -180,24 +144,15 @@ export default function OrganizationDashboardPage() {
 
   // Update Applicant Status Handler
   async function handleSetStatus(appId: number, listingId: string, slug: string, newStatus: "Shortlisted" | "Declined") {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-    const headers = {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
-
-    setApplications((prev) =>
-      prev.map((a) => (a.id === appId ? { ...a, status: newStatus } : a))
-    );
-
     try {
-      await fetch(`${base}/api/v1/opportunities/${listingId}/applicants/${slug}`, {
+      const updated = await api<ApplicationRecord>(`/api/v1/opportunities/${encodeURIComponent(listingId)}/applicants/${encodeURIComponent(slug)}`, {
         method: "PATCH",
-        headers,
         body: JSON.stringify({ status: newStatus }),
       });
-    } catch {}
+      setApplications((previous) => previous.map((application) => application.id === appId ? updated : application));
+    } catch (err) {
+      setBackendError(err instanceof Error ? err.message : "Could not update applicant status.");
+    }
   }
 
   // Add Staff Member Handler
@@ -210,34 +165,19 @@ export default function OrganizationDashboardPage() {
     setStaffAdding(true);
 
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-      const headers = {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      };
-
-      const res = await fetch(`${base}/api/v1/organizations/staff`, {
+      const newMember = await api<StaffMember>("/api/v1/organizations/staff", {
         method: "POST",
-        headers,
         body: JSON.stringify({
           email: staffEmail.trim(),
           role_in_org: staffRole,
         }),
       });
-
-      if (res.ok) {
-        const newMember = await res.json();
-        setStaffMembers([...staffMembers, newMember]);
-        setStaffEmail("");
-        setStaffNotice(`Added ${newMember.email} as ${newMember.role_in_org}.`);
-        setTimeout(() => setStaffNotice(""), 4000);
-      } else {
-        const errJson = await res.json().catch(() => null);
-        setStaffError(errJson?.detail || "Could not add staff member.");
-      }
-    } catch (err: any) {
-      setStaffError(err?.message || "Failed to add staff member.");
+      setStaffMembers((previous) => [...previous, newMember]);
+      setStaffEmail("");
+      setStaffNotice(`Added ${newMember.email} as ${newMember.role_in_org}.`);
+      setTimeout(() => setStaffNotice(""), 4000);
+    } catch (err) {
+      setStaffError(err instanceof Error ? err.message : "Failed to add staff member.");
     } finally {
       setStaffAdding(false);
     }
@@ -245,18 +185,12 @@ export default function OrganizationDashboardPage() {
 
   // Remove Staff Member Handler
   async function handleRemoveStaff(memberId: number) {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    const token = session?.token || (typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : "");
-    const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-
-    setStaffMembers((prev) => prev.filter((m) => m.id !== memberId));
-
     try {
-      await fetch(`${base}/api/v1/organizations/staff/${memberId}`, {
-        method: "DELETE",
-        headers,
-      });
-    } catch {}
+      await api(`/api/v1/organizations/staff/${memberId}`, { method: "DELETE" });
+      setStaffMembers((previous) => previous.filter((member) => member.id !== memberId));
+    } catch (err) {
+      setBackendError(err instanceof Error ? err.message : "Could not remove staff member.");
+    }
   }
 
   const displayedApps =
@@ -270,6 +204,7 @@ export default function OrganizationDashboardPage() {
         title={`Organization Hub: ${displayName}`}
         intro="Manage academy intakes, publish state trials, and review prospective athlete applicants."
       />
+      {backendError && <p className="caveat" role="alert">{backendError}</p>}
 
       <div className="grid-2" style={{ alignItems: "start" }}>
         <div className="stack">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { apiBase } from "@/lib/api";
 
 export function getInitials(name: string): string {
   if (!name) return "O";
@@ -27,7 +28,6 @@ export default function Avatar({
   const cls = large ? "avatar lg" : "avatar";
 
   if (src && !imgError) {
-    const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
     const fullSrc = src.startsWith("http")
       ? src
       : src.startsWith("/media/")

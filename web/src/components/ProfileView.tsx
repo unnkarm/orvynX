@@ -168,21 +168,10 @@ export default function ProfileView({
     formData.append("folder", folder);
     formData.append("resource_type", resourceType);
 
-    const token = typeof window !== "undefined" ? localStorage.getItem("orvyn.token") : null;
-    const res = await fetch(`${apiBase}/api/v1/media/upload`, {
+    return api<{ url: string; resource_type: string }>("/api/v1/media/upload", {
       method: "POST",
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
       body: formData,
     });
-    if (!res.ok) {
-      let msg = "File upload failed";
-      try {
-        const d = await res.json();
-        if (d.detail) msg = d.detail;
-      } catch {}
-      throw new Error(msg);
-    }
-    return (await res.json()) as { url: string; resource_type: string };
   }
 
   // Save Basic Info

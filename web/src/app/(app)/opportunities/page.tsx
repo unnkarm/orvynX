@@ -2,50 +2,62 @@
 
 import { useEffect, useMemo, useState } from "react";
 import PageHead from "@/components/PageHead";
-import { currentAthlete, opportunities as seedOpps } from "@/lib/mock";
-import type { Opportunity, OpportunityType } from "@/lib/types";
+import { api } from "@/lib/api";
+import { useSession } from "@/lib/session";
+import type { ApplicationRecord, Opportunity, OpportunityType } from "@/lib/types";
 
 const TYPES: ("All" | OpportunityType)[] = [
   "All", "Trial", "Academy admission", "Club recruitment", "Tournament", "Scholarship", "Sponsorship",
 ];
 
 export default function Opportunities() {
-  const [oppsList, setOppsList] = useState<Opportunity[]>(seedOpps);
+  const { session } = useSession();
+  const [oppsList, setOppsList] = useState<Opportunity[]>([]);
   const [type, setType] = useState<(typeof TYPES)[number]>("All");
   const [applied, setApplied] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("orvyn.applied_opportunities");
-      if (stored) setApplied(new Set(JSON.parse(stored)));
-    } catch {}
-
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-    fetch(`${base}/api/v1/opportunities`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (data && Array.isArray(data) && data.length > 0) {
-          setOppsList(data);
-        }
+    let active = true;
+    setLoading(true);
+    setError("");
+    const applicationRequest = session?.role === "athlete"
+      ? api<ApplicationRecord[]>("/api/v1/opportunities/applications/me")
+      : Promise.resolve([]);
+    Promise.all([api<Opportunity[]>("/api/v1/opportunities/"), applicationRequest])
+      .then(([listings, applications]) => {
+        if (!active) return;
+        setOppsList(listings);
+        setApplied(new Set(applications.map((application) => application.listingId)));
       })
-      .catch(() => {});
-  }, []);
+      .catch((err: Error) => {
+        if (active) setError(err.message || "Could not load opportunities.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [session?.role, session?.token]);
 
   async function handleApply(oppId: string) {
-    setApplied((prev) => {
-      const next = new Set(prev).add(oppId);
-      try {
-        localStorage.setItem("orvyn.applied_opportunities", JSON.stringify(Array.from(next)));
-      } catch {}
-      return next;
-    });
-
+    if (!session?.token || session.role !== "athlete") {
+      setError("Sign in with an athlete account to apply.");
+      return;
+    }
+    setBusyId(oppId);
+    setError("");
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-      await fetch(`${base}/api/v1/opportunities/${oppId}/apply?athlete_slug=${currentAthlete.slug}`, {
+      const application = await api<ApplicationRecord>(`/api/v1/opportunities/${encodeURIComponent(oppId)}/apply`, {
         method: "POST",
       });
-    } catch {}
+      setApplied((prev) => new Set(prev).add(application.listingId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not submit your application.");
+    } finally {
+      setBusyId(null);
+    }
   }
 
   // Sponsorships are listed manually and only shown once reviewed.
@@ -71,8 +83,10 @@ export default function Opportunities() {
       </div>
 
       <div className="stack">
+        {error && <p className="caveat" role="alert">{error}</p>}
+        {loading && <p className="muted" role="status">Loading opportunities…</p>}
         {list.length === 0 && (
-          <div className="panel"><strong>No open listings of this type.</strong><p className="muted">Check again soon or choose another type.</p></div>
+          !loading && !error && <div className="panel"><strong>No open listings of this type.</strong><p className="muted">Check again soon or choose another type.</p></div>
         )}
         {list.map((o) => {
           const done = applied.has(o.id);
@@ -85,10 +99,11 @@ export default function Opportunities() {
                 </div>
                 <button
                   className={done ? "btn small secondary" : "btn small seam"}
-                  disabled={done}
+                  disabled={done || busyId === o.id || session?.role !== "athlete"}
                   onClick={() => handleApply(o.id)}
+                  title={session?.role === "athlete" ? undefined : "Sign in as an athlete to apply"}
                 >
-                  {done ? "Applied" : "Apply"}
+                  {busyId === o.id ? "Applying…" : done ? "Applied" : "Apply"}
                 </button>
               </div>
               <h3>{o.title}</h3>
