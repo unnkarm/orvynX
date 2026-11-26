@@ -1,5 +1,5 @@
 import Link from "next/link";
-import PoseFigure from "@/components/PoseFigure";
+import CricketDossierVisual from "@/components/CricketDossierVisual";
 import { MarketingFooter, MarketingHeader } from "@/components/MarketingChrome";
 
 export default function Landing() {
@@ -8,213 +8,152 @@ export default function Landing() {
       <MarketingHeader />
 
       <main>
-        {/* Hero Section */}
         <section className="hero">
           <div>
-            <h1>Your Talent Deserves to Be Seen.</h1>
+            <span className="tag">Cricket talent discovery &amp; evidence</span>
+            <h1 style={{ marginTop: ".8rem" }}>Talent is everywhere. Access isn&apos;t.</h1>
             <p className="lede">
-              Build your sporting identity, showcase performance, connect with the right people,
-              and discover opportunities through one intelligent athlete platform.
+              ORVYN helps emerging cricketers put their match experience and performance evidence on
+              the record—and helps coaches, academies and scouts find players beyond their existing
+              networks.
+            </p>
+            <p className="muted" style={{ marginTop: ".8rem" }}>
+              Built for club, district, academy and college players working to be seen.
             </p>
             <div className="actions">
-              <Link href="/auth?mode=signup" className="btn seam">Build Your Athlete Profile</Link>
-              <Link href="/discover" className="btn secondary">Explore the Platform</Link>
+              <Link href="/auth?mode=signup" className="btn seam">Build your player profile</Link>
+              <Link href="/discover" className="btn secondary">Discover cricketers</Link>
             </div>
           </div>
-          <figure className="stage" style={{ margin: 0 }}>
-            <PoseFigure />
-            <figcaption>
-              Joint tracking and biomechanical landmarks behind Performance Studio. Real analysis runs directly on your practice footage.
-            </figcaption>
-          </figure>
+          <CricketDossierVisual />
         </section>
 
-        {/* Core Pillars */}
-        <section className="section" id="platform" aria-labelledby="pillars-heading">
-          <h2 id="pillars-heading">Four pillars of the ORVYN platform</h2>
+        <section className="section" id="platform" aria-labelledby="platform-heading">
+          <h2 id="platform-heading">A clearer route from performance to opportunity</h2>
           <p className="muted" style={{ maxWidth: "66ch", marginBottom: "1.75rem" }}>
-            A unified digital ecosystem engineered to bring transparency, evidence, and merit-based discovery to sport.
+            Four connected tools for players building a credible record and the people evaluating
+            emerging cricket talent.
           </p>
           <div className="pillars">
-            <div className="panel">
-              <span className="tag" style={{ marginBottom: ".6rem" }}>Pillar 1</span>
-              <h3>Athlete Identity</h3>
+            <article className="panel">
+              <span className="tag" style={{ marginBottom: ".6rem" }}>01 · Player evidence</span>
+              <h3>A profile built for cricket</h3>
               <p>
-                A comprehensive digital sporting CV: role, batting and bowling styles, match statistics, tournament history, and shareable public links.
+                Bring your role, playing level, match statistics, achievements and footage together
+                in one profile. Verified achievements are labeled, not blended into a made-up score.
               </p>
-            </div>
-            <div className="panel">
-              <span className="tag stump" style={{ marginBottom: ".6rem" }}>Pillar 2</span>
-              <h3>Performance Intelligence</h3>
+            </article>
+            <article className="panel">
+              <span className="tag stump" style={{ marginBottom: ".6rem" }}>02 · Performance evidence</span>
+              <h3>Footage with context</h3>
               <p>
-                Computer-vision analysis of practice and match clips to extract objective movement indicators—head stability, posture, and foot travel.
+                Review sampled pose landmarks and movement measurements alongside the video, with
+                detection quality and limitations visible. Analysis supports review; it does not
+                grade cricket ability.
               </p>
-            </div>
-            <div className="panel">
-              <span className="tag seam" style={{ marginBottom: ".6rem" }}>Pillar 3</span>
-              <h3>Talent Discovery</h3>
+            </article>
+            <article className="panel">
+              <span className="tag seam" style={{ marginBottom: ".6rem" }}>03 · Talent discovery</span>
+              <h3>Search beyond your network</h3>
               <p>
-                A transparent directory for coaches, scouts, and academies to filter emerging talent by genuine playing metrics without algorithmic bias.
+                Find players by location, role, age group, playing level, batting or bowling style,
+                statistics and verified achievements. Evaluators can save prospects to a shortlist.
               </p>
-            </div>
-            <div className="panel">
-              <span className="tag plain" style={{ marginBottom: ".6rem" }}>Pillar 4</span>
-              <h3>Opportunities &amp; Networking</h3>
+            </article>
+            <article className="panel">
+              <span className="tag plain" style={{ marginBottom: ".6rem" }}>04 · Opportunities</span>
+              <h3>A next step, not a dead end</h3>
               <p>
-                Direct access to verified academy admissions, trials, club recruitment, scholarships, and peer community discussions.
+                Find cricket trials, academy admissions, club recruitment and tournaments, then
+                apply through a structured listing.
               </p>
-            </div>
+            </article>
           </div>
         </section>
 
-        {/* How ORVYN Works */}
-        <section className="section" aria-labelledby="how-it-works">
-          <h2 id="how-it-works">How ORVYN works</h2>
-          <p className="muted" style={{ maxWidth: "66ch", marginBottom: "1.75rem" }}>
-            The journey from grassroots practice to recognized opportunity.
-          </p>
+        <section className="section" id="how-it-works" aria-labelledby="how-heading">
+          <h2 id="how-heading">A practical workflow for both sides</h2>
           <div className="grid-2">
-            <div className="step-card">
-              <div className="row" style={{ gap: ".75rem" }}>
-                <span className="step-num">1</span>
-                <h3>Create Your Profile</h3>
-              </div>
+            <article className="step-card">
+              <span className="tag">For players</span>
+              <h3>Build your record progressively</h3>
               <p className="muted">
-                Record your playing role, batting and bowling preferences, age category, team history, and self-reported or verified tournament achievements.
+                Start with your cricket role, age group and location. Add playing history, match
+                evidence and footage as you go, then use your profile to apply for relevant
+                opportunities.
               </p>
-            </div>
-            <div className="step-card">
-              <div className="row" style={{ gap: ".75rem" }}>
-                <span className="step-num">2</span>
-                <h3>Showcase Your Performance</h3>
-              </div>
+              <Link href="/auth?mode=signup" className="btn seam small" style={{ alignSelf: "start" }}>
+                Start your profile
+              </Link>
+            </article>
+            <article className="step-card">
+              <span className="tag stump">For evaluators</span>
+              <h3>Move from search to shortlist</h3>
               <p className="muted">
-                Upload batting video footage to Performance Studio for automated joint landmark extraction, posture evaluation, and delivery consistency metrics.
+                Filter cricket profiles against the role, level, age group and statistics you need.
+                Review the information shown on each profile and save players for follow-up.
               </p>
-            </div>
-            <div className="step-card">
-              <div className="row" style={{ gap: ".75rem" }}>
-                <span className="step-num">3</span>
-                <h3>Get Discovered</h3>
-              </div>
-              <p className="muted">
-                Appear in direct talent searches where scouts, academies, and coaches evaluate talent based on clear athletic evidence rather than social hype.
-              </p>
-            </div>
-            <div className="step-card">
-              <div className="row" style={{ gap: ".75rem" }}>
-                <span className="step-num">4</span>
-                <h3>Access Opportunities</h3>
-              </div>
-              <p className="muted">
-                Apply directly to open club trials, academy intakes, competitive tournaments, and merit-reviewed scholarships with your unified sporting CV.
-              </p>
-            </div>
+              <Link href="/discover" className="btn secondary small" style={{ alignSelf: "start" }}>
+                Explore player discovery
+              </Link>
+            </article>
           </div>
         </section>
 
-        {/* Performance Intelligence & Honest Boundaries */}
         <section className="section" id="performance" aria-labelledby="performance-heading">
-          <h2 id="performance-heading">Performance Intelligence: Grounded in Evidence</h2>
-          <p className="muted" style={{ maxWidth: "66ch", marginBottom: "1.5rem" }}>
-            Our vision pipeline uses MediaPipe and OpenCV to calculate measurable physical movement indicators across video frames.
-          </p>
-
-          <div className="grid-3" style={{ marginBottom: "1.5rem" }}>
-            <div className="panel">
-              <span className="tag plain" style={{ marginBottom: ".5rem" }}>Indicator 1</span>
-              <h4>Head Position &amp; Stability</h4>
-              <p className="small muted">
-                Measures horizontal and vertical head movement variance during stroke execution. Stable head positioning correlates with balanced shot timing.
-              </p>
-            </div>
-            <div className="panel">
-              <span className="tag plain" style={{ marginBottom: ".5rem" }}>Indicator 2</span>
-              <h4>Posture &amp; Upper-Body Alignment</h4>
-              <p className="small muted">
-                Evaluates torso inclination, spine-to-hip alignment, and shoulder tilt at the instant of front-foot strike and impact.
-              </p>
-            </div>
-            <div className="panel">
-              <span className="tag plain" style={{ marginBottom: ".5rem" }}>Indicator 3</span>
-              <h4>Front-Foot Travel &amp; Stance Width</h4>
-              <p className="small muted">
-                Calculates stride length relative to standing height and front ankle extension into the line of the delivery.
-              </p>
-            </div>
-          </div>
-
           <div className="honest">
-            <h3 id="honest">Clear boundaries: what the analysis is and isn't</h3>
-            <p>
-              Performance Studio provides candidate movement indicators for athletes and coaches to review. It is not an automated score of cricketing ability, does not guarantee team selection, and does not replace the expertise of an accredited coach. Reliable indicators depend entirely on steady, well-lit, side-on camera footage.
-            </p>
-          </div>
-        </section>
-
-        {/* Athlete & Scout Ecosystem */}
-        <section className="section" aria-labelledby="ecosystem-heading">
-          <h2 id="ecosystem-heading">An ecosystem for every sports stakeholder</h2>
-          <p className="muted" style={{ maxWidth: "66ch", marginBottom: "1.75rem" }}>
-            Tailored tools designed for the people who train, scout, recruit, and manage sporting talent.
-          </p>
-          <div className="grid-2">
-            <div className="panel">
-              <h3>Athletes</h3>
-              <p className="muted" style={{ marginTop: ".35rem" }}>
-                Build an authenticated digital record of your career, showcase biomechanical video evidence, connect with peers, and get noticed by recruiters beyond your immediate district.
-              </p>
-            </div>
-            <div className="panel">
-              <h3>Coaches &amp; Scouts</h3>
-              <p className="muted" style={{ marginTop: ".35rem" }}>
-                Discover emerging prospects using direct filters (role, age category, level, stats) and evaluate technical mechanics frame-by-frame with reliable movement indicators.
-              </p>
-            </div>
-            <div className="panel">
-              <h3>Clubs &amp; Academies</h3>
-              <p className="muted" style={{ marginTop: ".35rem" }}>
-                Publish recruitment notices, trials, and scholarship listings. Review inbound athlete applications in a structured applicant tracking workflow.
-              </p>
-            </div>
-            <div className="panel">
-              <h3>Sports Organizations</h3>
-              <p className="muted" style={{ marginTop: ".35rem" }}>
-                Standardize athlete records, verify tournament participation credentials, and support fair, meritocratic pathways from grassroots academies to state representation.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Sports Expansion */}
-        <section className="section" aria-labelledby="expansion-heading">
-          <div className="panel" style={{ background: "var(--outfield-deep)", color: "#e8f0ea", border: "none" }}>
-            <span className="tag" style={{ background: "rgba(255,255,255,0.15)", color: "#fff", marginBottom: ".6rem" }}>
-              Sport Architecture
-            </span>
-            <h2 id="expansion-heading" style={{ color: "#fff", marginBottom: ".5rem" }}>
-              Cricket first. Built for all sports.
+            <h2 id="performance-heading" style={{ marginBottom: ".6rem" }}>
+              Evidence first. No invented talent score.
             </h2>
-            <p style={{ maxWidth: "64ch", color: "#d4e2d8", marginBottom: "1rem" }}>
-              ORVYN launches with cricket as its initial focus, complete with sport-specific roles, batting and bowling metrics, and batting biomechanics. The platform core is architected to be sport-agnostic, ready to expand into football and other athletic disciplines in future releases.
+            <p>
+              Performance Studio reports pose detections and image-plane movement measurements from
+              sampled video frames. Frame coverage, detection confidence and unavailable measurements
+              help explain what the system observed. Camera angle, occlusion and other limits affect
+              the result; it is not a biomechanical diagnosis, coaching verdict or prediction of
+              selection.
             </p>
-            <p className="small" style={{ opacity: 0.8 }}>
-              * Cricket features are currently live in the MVP. Additional sports are currently under active architectural development.
+            <p style={{ marginTop: ".8rem" }}>
+              <Link href="/studio">See how Performance Studio works</Link>
             </p>
           </div>
         </section>
 
-        {/* Final CTA */}
-        <section className="section" style={{ textAlign: "center", padding: "3.5rem 1rem" }} aria-labelledby="cta-heading">
+        <section className="section" aria-labelledby="focus-heading">
+          <div
+            className="panel"
+            style={{ background: "var(--outfield-deep)", color: "#e8f0ea", border: "none" }}
+          >
+            <span
+              className="tag"
+              style={{ background: "rgba(255,255,255,0.15)", color: "#fff", marginBottom: ".6rem" }}
+            >
+              One sport. A focused start.
+            </span>
+            <h2 id="focus-heading" style={{ color: "#fff", marginBottom: ".5rem" }}>
+              Cricket first.
+            </h2>
+            <p style={{ maxWidth: "64ch", color: "#d4e2d8" }}>
+              ORVYN is focused on emerging cricketers who have skill and match experience but
+              limited access to scouting networks. The priority is useful profiles, credible
+              evidence and real pathways—not a general-purpose sports social feed.
+            </p>
+          </div>
+        </section>
+
+        <section
+          className="section"
+          style={{ textAlign: "center", padding: "3.5rem 1rem" }}
+          aria-labelledby="cta-heading"
+        >
           <h2 id="cta-heading" style={{ margin: "0 auto .75rem" }}>
-            Ready to put your talent on the record?
+            Put your cricket experience on the record.
           </h2>
           <p className="muted" style={{ maxWidth: "52ch", margin: "0 auto 1.5rem" }}>
-            Join athletes, coaches, scouts, and academies on ORVYN. Create your profile in minutes.
+            Create a structured profile, share the evidence you have and find your next opportunity.
           </p>
           <div className="row" style={{ justifyContent: "center" }}>
-            <Link href="/auth?mode=signup" className="btn seam">Build Your Athlete Profile</Link>
-            <Link href="/discover" className="btn secondary">Explore Talent Directory</Link>
+            <Link href="/auth?mode=signup" className="btn seam">Build your player profile</Link>
+            <Link href="/opportunities" className="btn secondary">Find opportunities</Link>
           </div>
         </section>
       </main>

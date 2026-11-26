@@ -86,6 +86,7 @@ export default function ProfileView({
   const [editLevel, setEditLevel] = useState<PlayingLevel>(athlete.level || "Club");
   const [editTeam, setEditTeam] = useState(athlete.currentTeam || "");
   const [editVisibility, setEditVisibility] = useState(athlete.visibility || "public");
+  const [editOpenToOpportunities, setEditOpenToOpportunities] = useState(athlete.openToOpportunities ?? false);
   const [editShowAge, setEditShowAge] = useState(athlete.showAge ?? true);
   const [editShowDob, setEditShowDob] = useState(athlete.showDob ?? false);
 
@@ -188,6 +189,7 @@ export default function ProfileView({
         level: editLevel,
         currentTeam: editTeam.trim() || null,
         visibility: editVisibility,
+        openToOpportunities: editOpenToOpportunities,
         showAge: editShowAge,
         showDob: editShowDob,
       };
@@ -460,6 +462,10 @@ export default function ProfileView({
     });
   }
 
+  function printDossier() {
+    window.print();
+  }
+
   const hasStats =
     (athlete.stats?.matches ?? 0) > 0 ||
     (athlete.stats?.runs ?? 0) > 0 ||
@@ -532,6 +538,9 @@ export default function ProfileView({
               {athlete.visibility === "scouts_only" && (
                 <span className="tag stump">Scouts Only</span>
               )}
+              {athlete.openToOpportunities && (
+                <span className="tag">Seeking opportunities</span>
+              )}
             </div>
 
             <div className="muted small">
@@ -571,6 +580,7 @@ export default function ProfileView({
                     setEditLevel(athlete.level || "Club");
                     setEditTeam(athlete.currentTeam || "");
                     setEditVisibility(athlete.visibility || "public");
+                    setEditOpenToOpportunities(athlete.openToOpportunities ?? false);
                     setEditShowAge(athlete.showAge ?? true);
                     setEditShowDob(athlete.showDob ?? false);
                     setActiveModal("basic");
@@ -584,6 +594,9 @@ export default function ProfileView({
                   onClick={copyPublicLink}
                 >
                   {linkCopied ? "Link Copied!" : "Share Profile"}
+                </button>
+                <button type="button" className="btn secondary small" onClick={printDossier}>
+                  Print dossier
                 </button>
               </div>
             ) : (
@@ -612,6 +625,9 @@ export default function ProfileView({
                   onClick={copyPublicLink}
                 >
                   {linkCopied ? "Copied!" : "Share"}
+                </button>
+                <button type="button" className="btn secondary small" onClick={printDossier}>
+                  Print dossier
                 </button>
               </div>
             )}
@@ -1346,6 +1362,14 @@ export default function ProfileView({
               </div>
 
               <div className="stack" style={{ gap: ".5rem", marginTop: ".25rem" }}>
+                <label className="row" style={{ gap: ".5rem", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={editOpenToOpportunities}
+                    onChange={(e) => setEditOpenToOpportunities(e.target.checked)}
+                  />
+                  <span className="small">Let eligible scouting and academy accounts know I&apos;m seeking opportunities</span>
+                </label>
                 <label className="row" style={{ gap: ".5rem", cursor: "pointer" }}>
                   <input
                     type="checkbox"

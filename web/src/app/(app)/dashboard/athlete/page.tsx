@@ -6,7 +6,7 @@ import Avatar from "@/components/Avatar";
 import PageHead from "@/components/PageHead";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { ApplicationRecord, Athlete, Opportunity, Post } from "@/lib/types";
+import type { ApplicationRecord, Athlete, Opportunity } from "@/lib/types";
 
 export default function AthleteDashboardPage() {
   const { session, ready } = useSession();
@@ -15,7 +15,6 @@ export default function AthleteDashboardPage() {
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
-  const [posts, setPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -34,15 +33,13 @@ export default function AthleteDashboardPage() {
       api<ApplicationRecord[]>("/api/v1/opportunities/applications/me"),
       api<Opportunity[]>("/api/v1/opportunities/"),
       api<Athlete[]>("/api/v1/athletes/"),
-      api<Post[]>("/api/v1/community/posts"),
     ])
-      .then(([profile, submitted, listings, profiles, feed]) => {
+      .then(([profile, submitted, listings, profiles]) => {
         if (!active) return;
         setAthleteProfile(profile);
         setApplications(submitted);
         setOpportunities(listings);
         setAthletes(profiles);
-        setPosts(feed);
       })
       .catch((err: Error) => {
         if (active) setError(err.message || "Could not load your dashboard.");
@@ -108,7 +105,7 @@ export default function AthleteDashboardPage() {
       {loading && <p className="muted" role="status">Loading your dashboard…</p>}
       <PageHead
         title={`Welcome back, ${displayName.split(" ")[0]}`}
-        intro="Your sporting identity, performance analytics, network activity and opportunity tracking."
+        intro="Your cricket profile, performance evidence, applications and next opportunities."
       />
 
       <div className="grid-2" style={{ alignItems: "start" }}>
@@ -153,6 +150,9 @@ export default function AthleteDashboardPage() {
               <Link className="btn small secondary" href="/studio">
                 Upload to Studio
               </Link>
+              <Link className="btn small secondary" href="/activity">
+                Activity &amp; season
+              </Link>
             </div>
           </section>
 
@@ -161,11 +161,11 @@ export default function AthleteDashboardPage() {
             <div className="row between">
               <h2 id="studio-heading">Performance Studio</h2>
               <Link href="/studio" className="tag plain" style={{ textDecoration: "none" }}>
-                AI Biomechanics
+                Evidence report
               </Link>
             </div>
             <p className="muted small" style={{ marginTop: ".25rem" }}>
-              Automated joint landmark detection, back-foot alignment &amp; consistency indices.
+              Review pose detections and movement measurements with confidence and limitations.
             </p>
 
             {recentAnalyses.length > 0 ? (
@@ -174,7 +174,7 @@ export default function AthleteDashboardPage() {
                   <div key={va.id} className="row between" style={{ padding: ".5rem 0", borderBottom: "1px solid var(--line)" }}>
                     <div>
                       <strong>{va.clipName}</strong>
-                      <div className="muted small">Status: {va.status} · Consistency Index: {va.summary?.consistency_score ?? 88}%</div>
+                      <div className="muted small">Status: {va.status}{va.summary?.consistency_score != null ? ` · Consistency score: ${va.summary.consistency_score}` : ""}</div>
                     </div>
                     <Link href="/studio" className="btn small secondary">
                       View Report
@@ -284,28 +284,6 @@ export default function AthleteDashboardPage() {
             </Link>
           </section>
 
-          {/* 6. Network Activity Feed */}
-          <section className="panel" aria-labelledby="activity-heading">
-            <h2 id="activity-heading">Network Activity</h2>
-            <div className="stack" style={{ marginTop: ".75rem" }}>
-              {posts.slice(0, 2).map((p) => {
-                const a = athletes.find((athlete) => athlete.slug === p.authorSlug);
-                const name = a?.name || p.authorSlug.replaceAll("-", " ");
-                return (
-                  <div key={p.id} className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
-                    <Avatar name={name} />
-                    <div>
-                      <strong>{name}</strong> <span className="muted small">{p.when}</span>
-                      <p className="small">{p.body}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <Link className="btn small secondary" style={{ marginTop: "1rem" }} href="/community">
-              Join discussion on Community Feed
-            </Link>
-          </section>
         </div>
       </div>
     </>

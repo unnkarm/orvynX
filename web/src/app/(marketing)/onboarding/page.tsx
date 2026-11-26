@@ -55,7 +55,6 @@ export default function OnboardingPage() {
   // Athlete form state
   const [athStep, setAthStep] = useState(0);
   const [athForm, setAthForm] = useState({
-    sport: "Cricket",
     age: "18",
     location: "Kolkata, West Bengal",
     ageCategory: "Under 19",
@@ -71,7 +70,6 @@ export default function OnboardingPage() {
   const [scoutForm, setScoutForm] = useState({
     designation: "Talent Scout",
     organization: "",
-    sportsCovered: "Cricket",
     location: "Mumbai, Maharashtra",
     experienceYears: "5",
     accreditations: "BCCI Level 2 Coach",
@@ -82,7 +80,6 @@ export default function OnboardingPage() {
   const [orgForm, setOrgForm] = useState({
     name: session?.name ?? "",
     orgType: "Academy",
-    sportsSupported: "Cricket",
     location: "Bengaluru, Karnataka",
     contactPerson: session?.name ?? "",
     contactEmail: session?.email ?? "",
@@ -116,7 +113,7 @@ export default function OnboardingPage() {
     setLoading(true);
     try {
       const payload = {
-        primarySport: athForm.sport,
+        primarySport: "Cricket",
         role: athForm.role,
         level: athForm.level || "Club",
         location: athForm.location,
@@ -155,7 +152,7 @@ export default function OnboardingPage() {
       const payload = {
         designation: scoutForm.designation,
         organization: scoutForm.organization || "Independent",
-        sports_covered: scoutForm.sportsCovered.split(",").map((s) => s.trim()),
+        sports_covered: ["Cricket"],
         location: scoutForm.location,
         experience_years: Number(scoutForm.experienceYears) || 0,
         accreditations: scoutForm.accreditations,
@@ -188,7 +185,7 @@ export default function OnboardingPage() {
       const payload = {
         name: orgForm.name,
         org_type: orgForm.orgType,
-        sports_supported: orgForm.sportsSupported.split(",").map((s) => s.trim()),
+        sports_supported: ["Cricket"],
         location: orgForm.location,
         contact_person: orgForm.contactPerson,
         contact_email: orgForm.contactEmail,
@@ -234,7 +231,10 @@ export default function OnboardingPage() {
               : `Step ${athStep + 1} of 3. Build your evidence-backed sporting presence.`}
           </p>
         </div>
-        <span className="tag">{role.toUpperCase()}</span>
+        <div className="row" style={{ gap: ".4rem" }}>
+          <span className="tag">Cricket</span>
+          <span className="tag plain">{role.toUpperCase()}</span>
+        </div>
       </div>
 
       {/* Role Switcher if user wants to change perspective */}
@@ -263,26 +263,16 @@ export default function OnboardingPage() {
 
           {athStep === 0 && (
             <>
-              <div className="grid-2">
-                <label className="field">
-                  <span>Age</span>
-                  <input
-                    type="number"
-                    min={8}
-                    max={60}
-                    value={athForm.age}
-                    onChange={(e) => setAthForm({ ...athForm, age: e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  <span>Sport</span>
-                  <input
-                    type="text"
-                    value={athForm.sport}
-                    onChange={(e) => setAthForm({ ...athForm, sport: e.target.value })}
-                  />
-                </label>
-              </div>
+              <label className="field">
+                <span>Age</span>
+                <input
+                  type="number"
+                  min={8}
+                  max={60}
+                  value={athForm.age}
+                  onChange={(e) => setAthForm({ ...athForm, age: e.target.value })}
+                />
+              </label>
               <label className="field">
                 <span>Location</span>
                 <input
@@ -405,27 +395,16 @@ export default function OnboardingPage() {
             </label>
           </div>
 
-          <div className="grid-2">
-            <label className="field">
-              <span>Sports Covered</span>
-              <input
-                type="text"
-                value={scoutForm.sportsCovered}
-                onChange={(e) => setScoutForm({ ...scoutForm, sportsCovered: e.target.value })}
-                placeholder="Cricket"
-              />
-            </label>
-            <label className="field">
-              <span>Years of Scouting Experience</span>
-              <input
-                type="number"
-                min={0}
-                max={50}
-                value={scoutForm.experienceYears}
-                onChange={(e) => setScoutForm({ ...scoutForm, experienceYears: e.target.value })}
-              />
-            </label>
-          </div>
+          <label className="field">
+            <span>Years of Scouting Experience</span>
+            <input
+              type="number"
+              min={0}
+              max={50}
+              value={scoutForm.experienceYears}
+              onChange={(e) => setScoutForm({ ...scoutForm, experienceYears: e.target.value })}
+            />
+          </label>
 
           <label className="field">
             <span>Accreditations &amp; Certifications</span>
@@ -480,27 +459,16 @@ export default function OnboardingPage() {
             onChange={(v) => setOrgForm({ ...orgForm, orgType: v })}
           />
 
-          <div className="grid-2">
-            <label className="field">
-              <span>Sports Supported</span>
-              <input
-                type="text"
-                value={orgForm.sportsSupported}
-                onChange={(e) => setOrgForm({ ...orgForm, sportsSupported: e.target.value })}
-                placeholder="Cricket"
-              />
-            </label>
-            <label className="field">
-              <span>Location (Headquarters)</span>
-              <input
-                type="text"
-                value={orgForm.location}
-                onChange={(e) => setOrgForm({ ...orgForm, location: e.target.value })}
-                placeholder="City, State"
-                required
-              />
-            </label>
-          </div>
+          <label className="field">
+            <span>Location (Headquarters)</span>
+            <input
+              type="text"
+              value={orgForm.location}
+              onChange={(e) => setOrgForm({ ...orgForm, location: e.target.value })}
+              placeholder="City, State"
+              required
+            />
+          </label>
 
           <div className="grid-2">
             <label className="field">

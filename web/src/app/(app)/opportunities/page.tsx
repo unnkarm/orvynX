@@ -14,6 +14,8 @@ export default function Opportunities() {
   const { session } = useSession();
   const [oppsList, setOppsList] = useState<Opportunity[]>([]);
   const [type, setType] = useState<(typeof TYPES)[number]>("All");
+  const [query, setQuery] = useState("");
+  const [location, setLocation] = useState("");
   const [applied, setApplied] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -66,16 +68,33 @@ export default function Opportunities() {
       oppsList
         .filter((o) => o.reviewed)
         .filter((o) => type === "All" || o.type === type)
+        .filter((o) => !query.trim() || `${o.title} ${o.organization} ${o.summary}`.toLowerCase().includes(query.trim().toLowerCase()))
+        .filter((o) => !location.trim() || o.location.toLowerCase().includes(location.trim().toLowerCase()))
         .sort((a, b) => a.deadline.localeCompare(b.deadline)),
-    [oppsList, type],
+    [oppsList, type, query, location],
   );
 
   return (
     <>
       <PageHead
-        title="Opportunities"
-        intro="Trials, academy places, club recruitment, tournaments, scholarships and sponsorships. Sorted by closing date."
+        title="Cricket opportunities"
+        intro="Find trials, academy admissions, club recruitment and selection events, with closing dates and application status."
       />
+      <div className="panel row" style={{ marginBottom: "1.25rem", alignItems: "end" }}>
+        <label className="field" style={{ flex: "1 1 260px" }}>
+          <span>Search</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Role, organisation or opportunity" />
+        </label>
+        <label className="field" style={{ flex: "1 1 220px" }}>
+          <span>Location</span>
+          <input type="search" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City or state" />
+        </label>
+        {(query || location || type !== "All") && (
+          <button type="button" className="btn small secondary" onClick={() => { setQuery(""); setLocation(""); setType("All"); }}>
+            Clear
+          </button>
+        )}
+      </div>
       <div className="chips" role="group" aria-label="Filter by type" style={{ marginBottom: "1.25rem" }}>
         {TYPES.map((t) => (
           <button key={t} className="chip" aria-pressed={type === t} onClick={() => setType(t)}>{t}</button>

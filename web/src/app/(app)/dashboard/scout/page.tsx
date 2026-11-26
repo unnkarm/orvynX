@@ -6,7 +6,7 @@ import Avatar from "@/components/Avatar";
 import PageHead from "@/components/PageHead";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { Athlete, ContactRequest, Post, ScoutProfile, ScoutShortlistItem } from "@/lib/types";
+import type { Athlete, ContactRequest, ScoutProfile, ScoutShortlistItem } from "@/lib/types";
 
 export default function ScoutDashboardPage() {
   const { session, ready } = useSession();
@@ -15,7 +15,6 @@ export default function ScoutDashboardPage() {
   const [shortlist, setShortlist] = useState<ScoutShortlistItem[]>([]);
   const [contactRequests, setContactRequests] = useState<ContactRequest[]>([]);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
-  const [posts, setPosts] = useState<Post[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
 
@@ -34,15 +33,13 @@ export default function ScoutDashboardPage() {
       api<ScoutShortlistItem[]>("/api/v1/scouts/shortlist"),
       api<ContactRequest[]>("/api/v1/scouts/contact-requests"),
       api<Athlete[]>("/api/v1/athletes/"),
-      api<Post[]>("/api/v1/community/posts"),
     ])
-      .then(([profile, saved, requests, profiles, feed]) => {
+      .then(([profile, saved, requests, profiles]) => {
         if (!active) return;
         setScoutProfile(profile);
         setShortlist(saved);
         setContactRequests(requests);
         setAthletes(profiles);
-        setPosts(feed);
       })
       .catch((err: Error) => {
         if (active) setNotice(err.message || "Could not load scout data.");
@@ -366,27 +363,6 @@ export default function ScoutDashboardPage() {
             </Link>
           </section>
 
-          {/* 5. Community Updates */}
-          <section className="panel" aria-labelledby="community-scout">
-            <h2 id="community-scout">Live Player Updates</h2>
-            <div className="stack" style={{ marginTop: ".75rem" }}>
-              {posts.slice(0, 2).map((p) => {
-                const a = athletes.find((x) => x.slug === p.authorSlug) || { name: p.authorSlug };
-                return (
-                  <div key={p.id} className="row" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
-                    <Avatar name={a.name} />
-                    <div>
-                      <strong>{a.name}</strong> <span className="muted small">{p.when}</span>
-                      <p className="small">{p.body}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <Link className="btn small secondary" style={{ marginTop: "1rem" }} href="/community">
-              Open Community Feed
-            </Link>
-          </section>
         </div>
       </div>
     </>

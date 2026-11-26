@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     siteName: "ORVYN",
     title: "ORVYN — Talent. Evidence. Opportunity.",
     description:
-      "Build your sporting identity, analyze practice footage with Performance Studio, and connect with verified cricket scouts and academies.",
+      "Build an evidence-backed cricket profile, review movement footage, discover emerging players, and find cricket opportunities.",
     images: [{ url: "/logo-full.png", width: 1200, height: 630, alt: "ORVYN" }],
   },
   twitter: {

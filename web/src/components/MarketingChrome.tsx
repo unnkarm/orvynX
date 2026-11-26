@@ -8,9 +8,9 @@ export function MarketingHeader() {
         <Logo variant="light" height={34} priority />
       </Link>
       <nav className="site-nav" aria-label="Landing navigation">
-        <Link href="/#platform">Platform</Link>
-        <Link href="/#performance">Performance Intelligence</Link>
-        <Link href="/discover">Discover Athletes</Link>
+        <Link href="/#platform">How it works</Link>
+        <Link href="/#performance">Performance evidence</Link>
+        <Link href="/discover">Discover players</Link>
         <Link href="/opportunities">Opportunities</Link>
       </nav>
       <div className="row">
@@ -30,16 +30,15 @@ export function MarketingFooter() {
             <Logo variant="light" height={30} />
           </Link>
           <p className="muted small" style={{ maxWidth: "34ch" }}>
-            Talent. Evidence. Opportunity. An intelligent platform connecting sporting identity, performance evidence, and career pathways.
+            Cricket talent discovery and evidence for emerging players, coaches, academies and scouts.
           </p>
         </div>
 
         <div className="footer-col">
           <h4>Platform</h4>
-          <Link href="/discover">Discover Athletes</Link>
-          <Link href="/opportunities">Opportunities &amp; Trials</Link>
+          <Link href="/discover">Discover players</Link>
+          <Link href="/opportunities">Trials &amp; opportunities</Link>
           <Link href="/studio">Performance Studio</Link>
-          <Link href="/community">Athlete Community</Link>
         </div>
 
         <div className="footer-col">
@@ -62,7 +61,7 @@ export function MarketingFooter() {
 
       <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: "1.25rem", marginTop: "1rem" }}>
         <span className="muted small">&copy; {new Date().getFullYear()} ORVYN Technologies. All rights reserved.</span>
-        <span className="muted small">Cricket-first intelligence network. Built for emerging athletes and verified organizations.</span>
+        <span className="muted small">Cricket-first. Built for emerging players and the people evaluating them.</span>
       </div>
     </footer>
   );

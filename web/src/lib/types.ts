@@ -98,6 +98,8 @@ export interface Athlete {
   showAge?: boolean;
   showDob?: boolean;
   visibility?: "public" | "scouts_only" | "private" | string;
+  openToOpportunities?: boolean;
+  recentMatchDate?: string | null;
   bio: string;
   primarySport?: string;
   level: PlayingLevel;

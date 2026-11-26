@@ -36,6 +36,7 @@ def _upgrade_schema(db: Session) -> None:
             ("primary_sport", "VARCHAR(50) DEFAULT 'Cricket'"),
             ("current_team", "VARCHAR(255)"),
             ("visibility", "VARCHAR(50) DEFAULT 'public'"),
+            ("open_to_opportunities", "BOOLEAN NOT NULL DEFAULT FALSE"),
             ("show_age", "BOOLEAN DEFAULT TRUE"),
             ("show_dob", "BOOLEAN DEFAULT FALSE"),
             ("primary_format", "VARCHAR(50) DEFAULT 'T20'"),
@@ -68,6 +69,9 @@ def _upgrade_schema(db: Session) -> None:
         ],
         "movement_metrics": [
             ("details", "JSON DEFAULT '{}'"),
+        ],
+        "match_records": [
+            ("visible_to_scouts", "BOOLEAN NOT NULL DEFAULT FALSE"),
         ],
     }
 

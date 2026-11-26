@@ -20,6 +20,7 @@ class AthleteProfile(Base):
     show_age = Column(Boolean, default=True)
     show_dob = Column(Boolean, default=False)
     visibility = Column(String(50), default="public", index=True)  # public, scouts_only, private
+    open_to_opportunities = Column(Boolean, default=False, nullable=False)
     bio = Column(Text, default="")
     primary_sport = Column(String(50), default="Cricket", index=True)
     level = Column(String(50), index=True, nullable=False, default="Club")  # Amateur, School, Club, Academy, University, District, State, National, Professional, Other
@@ -64,6 +65,7 @@ class AthleteProfile(Base):
     video_uploads = relationship("VideoUpload", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(VideoUpload.created_at)")
     performance_analyses = relationship("PerformanceAnalysis", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(PerformanceAnalysis.created_at)")
     analyses = relationship("VideoAnalysis", back_populates="athlete", cascade="all, delete-orphan", order_by="desc(VideoAnalysis.created_at)")
+    match_records = relationship("MatchRecord", cascade="all, delete-orphan")
 
 
 class CareerEntry(Base):

@@ -5,6 +5,7 @@ from app.models.athlete import AthleteProfile, CareerEntry, Achievement
 from app.models.opportunity import Opportunity, Application
 from app.models.post import AthleteActivity, AthleteFollow, Post, PostComment, PostLike
 from app.models.analysis import MovementMetric, PerformanceAnalysis, PoseFrame, VideoAnalysis, VideoUpload
+from app.models.athlete_log import MatchRecord, TrainingSession
 
 __all__ = [
     "Base",
@@ -24,4 +25,6 @@ __all__ = [
     "PerformanceAnalysis",
     "PoseFrame",
     "MovementMetric",
+    "TrainingSession",
+    "MatchRecord",
 ]

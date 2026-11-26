@@ -1,11 +1,12 @@
 from typing import Any, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import desc, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.api.deps import check_athlete_ownership, get_current_user, get_current_user_optional, get_db, require_athlete
 from app.models.analysis import VideoAnalysis
 from app.models.athlete import Achievement, AthleteMedia, AthleteProfile, CareerEntry
+from app.models.athlete_log import MatchRecord
 from app.models.scout import ContactRequest
 from app.models.user import User
 from app.schemas.scout import ContactRequestResponse, ContactRequestUpdate
@@ -81,6 +82,17 @@ def _format_athlete_response(a: AthleteProfile, current_user: Optional[User] = N
     # Privacy enforcement for public visitors
     display_dob = a.date_of_birth if (is_owner or a.show_dob) else None
     display_age = a.age if (is_owner or a.show_age) else None
+    can_view_shared_match_dates = current_user is not None and current_user.role in [
+        "scout", "coach", "organization", "admin"
+    ]
+    shared_match_date = (
+        max(
+            (record.played_on for record in a.match_records if record.visible_to_scouts),
+            default=None,
+        )
+        if can_view_shared_match_dates
+        else None
+    )
 
     # Filter media items
     media_list = []
@@ -100,7 +112,7 @@ def _format_athlete_response(a: AthleteProfile, current_user: Optional[User] = N
 
     # Analyses list
     analyses_list = []
-    if a.analyses:
+    if a.analyses and is_owner:
         for va in a.analyses:
             analyses_list.append({
                 "id": va.id,
@@ -127,6 +139,8 @@ def _format_athlete_response(a: AthleteProfile, current_user: Optional[User] = N
         "showAge": a.show_age,
         "showDob": a.show_dob,
         "visibility": a.visibility,
+        "openToOpportunities": a.open_to_opportunities,
+        "recentMatchDate": shared_match_date.isoformat() if shared_match_date else None,
         "bio": a.bio or "",
         "primarySport": a.primary_sport or "Cricket",
         "level": a.level,
@@ -590,11 +604,15 @@ def list_athletes(
 ) -> Any:
     """Search, filter, and sort public athlete profiles."""
     query = db.query(AthleteProfile)
+    if current_user and current_user.role in ["scout", "coach", "organization", "admin"]:
+        query = query.options(selectinload(AthleteProfile.match_records))
 
-    # Filter by visibility: public profiles, or scouts_only if current_user is scout/coach/admin
+    # Private profiles are never discoverable. Evaluator accounts also see scouts-only profiles.
     if not current_user:
         query = query.filter(AthleteProfile.visibility == "public")
-    elif current_user.role not in ["scout", "coach", "admin"]:
+    elif current_user.role in ["scout", "coach", "organization", "admin"]:
+        query = query.filter(AthleteProfile.visibility.in_(["public", "scouts_only"]))
+    else:
         query = query.filter(or_(AthleteProfile.visibility == "public", AthleteProfile.user_id == current_user.id))
 
     if q and q.strip():
@@ -660,7 +678,7 @@ def get_athlete(
         if athlete.visibility == "private":
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This profile is private.")
         if athlete.visibility == "scouts_only":
-            if not current_user or current_user.role not in ["scout", "coach", "admin"]:
+            if not current_user or current_user.role not in ["scout", "coach", "organization", "admin"]:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="This profile is visible only to verified coaches and scouts.",
@@ -707,6 +725,7 @@ def create_athlete(
         show_age=athlete_in.showAge,
         show_dob=athlete_in.showDob,
         visibility=athlete_in.visibility or "public",
+        open_to_opportunities=athlete_in.openToOpportunities or False,
         bio=athlete_in.bio or "",
         primary_sport=athlete_in.primarySport or "Cricket",
         level=athlete_in.level,
@@ -822,6 +841,7 @@ def _apply_athlete_updates(athlete: AthleteProfile, athlete_in: AthleteUpdate, d
         "primaryFormat": "primary_format",
         "yearsOfExperience": "years_of_experience",
         "preferredPosition": "preferred_position",
+        "openToOpportunities": "open_to_opportunities",
     }
     for field, value in update_data.items():
         col_name = field_map.get(field, field)

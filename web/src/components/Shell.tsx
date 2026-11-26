@@ -44,7 +44,7 @@ export default function Shell({ children }: { children: ReactNode }) {
   const navItems: NavItem[] = [
     {
       href: homeHref,
-      label: homeLabel,
+      label: "Dashboard",
       svg: icon("M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"),
       roles: ["athlete", "coach", "scout", "organization"],
     },
@@ -55,10 +55,16 @@ export default function Shell({ children }: { children: ReactNode }) {
       roles: ["athlete"],
     },
     {
+      href: "/activity",
+      label: "Activity & season",
+      svg: icon("M4 19V5m0 14h16M8 15l3-4 3 2 5-7"),
+      roles: ["athlete"],
+    },
+    {
       href: "/community",
       label: "Community",
       svg: icon("M17 20v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2M10 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM21 20v-2a4 4 0 0 0-3-3.9M16 2.1a4 4 0 0 1 0 7.8"),
-      roles: ["athlete", "coach", "scout", "organization"],
+      roles: [],
     },
     {
       href: "/studio",
@@ -122,8 +128,25 @@ export default function Shell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="main" id="main">
+        <header className="app-topbar">
+          <span className="app-eyebrow">{role === "organization" ? "Organization workspace" : role === "scout" || role === "coach" ? "Scouting workspace" : "Athlete workspace"}</span>
+          <div className="app-user">
+            <span>{session?.name || "ORVYN"}</span>
+            <span className="avatar" style={{ width: 34, height: 34, fontSize: ".75rem" }}>
+              {(session?.name || "OR").slice(0, 2).toUpperCase()}
+            </span>
+          </div>
+        </header>
         {children}
       </main>
+      <nav className="bottom-nav" aria-label="Mobile navigation">
+        {items.slice(0, 5).map((n) => (
+          <Link key={n.href} href={n.href} aria-current={pathname === n.href || pathname.startsWith(n.href) ? "page" : undefined}>
+            {n.svg}
+            <span>{n.label === "My athlete profile" ? "Profile" : n.label === "Discover athletes" ? "Discover" : n.label}</span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

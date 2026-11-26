@@ -31,6 +31,7 @@ backend/
 │   │       ├── endpoints/
 │   │       │   ├── auth.py             # Register, login, JWT token, me
 │   │       │   ├── athletes.py         # Discover, filter, search, profile, career, achievements
+│   │       │   ├── athlete_logs.py     # Private training and match records, activity summary
 │   │       │   ├── opportunities.py    # Listings, apply, applicants, shortlist/decline
 │   │       │   ├── community.py        # Athlete posts/media, feeds, likes, comments, follows, activity
 │   │       │   ├── studio.py           # Private batting video upload and analysis API
@@ -46,11 +47,12 @@ backend/
 │   ├── models/                         # SQLAlchemy ORM models
 │   │   ├── user.py                     # User table
 │   │   ├── athlete.py                  # AthleteProfile, CareerEntry, Achievement
+│   │   ├── athlete_log.py              # TrainingSession and MatchRecord
 │   │   ├── opportunity.py              # Opportunity, Application
 │   │   ├── post.py                     # Posts, likes, comments, follows, activity
 │   │   └── analysis.py                 # VideoAnalysis records
 │   ├── schemas/                        # Pydantic request/response schemas
-│   │   ├── user.py, token.py, athlete.py, opportunity.py, post.py, analysis.py
+│   │   ├── user.py, token.py, athlete.py, athlete_log.py, opportunity.py, post.py, analysis.py
 │   ├── services/
 │   │   ├── performance_pipeline.py     # OpenCV + MediaPipe sampling, pose and movement metrics
 │   │   ├── vision_pipeline.py          # Legacy cricket-analysis utilities
@@ -61,11 +63,15 @@ backend/
 │   ├── env.py                          # Alembic migration environment
 │   └── versions/
 │       ├── 0001_initial_schema.py      # Initial schema migration
-│       └── 0002_athlete_network.py     # Comments, follows, activity tables
+│       ├── 0002_athlete_network.py     # Comments, follows, activity tables
+│       ├── 0003_performance_studio.py  # Private video analysis tables
+│       ├── 0004_athlete_activity_and_matches.py
+│       └── 0005_athlete_opportunity_preference.py
 ├── tests/                              # Pytest test suite
 │   ├── conftest.py                     # TestClient, SQLite memory DB fixtures
 │   ├── test_auth.py                    # JWT authentication tests
 │   ├── test_athletes.py                # Athlete listing, search, filtering tests
+│   ├── test_athlete_logs.py            # Private activity, match timeline, recap tests
 │   ├── test_opportunities.py           # Opportunities & applications tests
 │   ├── test_community.py               # Feed, posts, comments, follows and activity tests
 │   ├── test_studio_and_ai.py           # Video processing and posture calculation tests
@@ -85,11 +91,17 @@ backend/
 
 The community API is under `/api/v1/community`. Athletes can create posts and upload match photos or training clips after signing in. The feed supports a public `GET /posts` timeline and an authenticated `GET /feed` timeline containing the current athlete's posts and followed athletes' posts. Authenticated endpoints support likes, comments, follow/unfollow, followed-athlete lists, and activity history. Media uploads accept JPG, JPEG, PNG, WebP, MP4, and MOV up to 25 MB.
 
+### Athlete activity and discovery
+
+Athlete-only endpoints under `/api/v1/athlete-logs` record private training sessions, over-by-over innings, and activity summaries. The summary and season recap use these entered records and completed video analyses; they do not fill gaps from career aggregates. An athlete can separately opt in to sharing a match date with evaluator accounts. Opportunity-seeking status is off by default and must be enabled by the athlete.
+
+The athlete directory excludes private profiles. Public profiles and profiles marked `scouts_only` are available according to account role. Regional discovery uses state-level centers derived from profile location text; it does not collect or display precise coordinates.
+
 ### Performance Studio
 
-Authenticated athlete accounts can upload private batting footage to `/api/v1/studio/videos`, request analysis, view saved reports and annotated sample frames, and delete their uploads. Videos are streamed to private local storage (never the public `/media` mount), validated and sampled with OpenCV, then analyzed with MediaPipe Pose Landmarker. The model is downloaded from Google's MediaPipe model storage on first analysis and verified against a pinned SHA-256 digest; the backend needs outbound network access then, or the model can be pre-installed at `PERFORMANCE_MODEL_PATH`. The detector checks for up to two people and rejects sampled footage containing more than one athlete. Reports include actual detected landmarks and 2D movement measurements; missing or low-confidence landmarks are marked unavailable rather than replaced with estimates.
+Authenticated athlete accounts can upload private batting footage to `/api/v1/studio/videos`, request analysis, view saved reports and annotated sample frames, compare completed reports with the same camera angle, and delete their uploads. Videos are streamed to private local storage (never the public `/media` mount), validated and sampled with OpenCV, then analyzed with MediaPipe Pose Landmarker. The model is downloaded from Google's MediaPipe model storage on first analysis and verified against a pinned SHA-256 digest; the backend needs outbound network access then, or the model can be pre-installed at `PERFORMANCE_MODEL_PATH`. The detector checks for up to two people and rejects sampled footage containing more than one athlete. Reports include actual detected landmarks and 2D movement measurements; missing or low-confidence landmarks are marked unavailable rather than replaced with estimates.
 
-Set `PERFORMANCE_VIDEO_DIR`, `PERFORMANCE_MAX_VIDEO_BYTES`, `PERFORMANCE_MAX_VIDEO_SECONDS`, `PERFORMANCE_SAMPLE_INTERVAL_SECONDS`, `PERFORMANCE_MAX_SAMPLED_FRAMES`, and `PERFORMANCE_MIN_LANDMARK_VISIBILITY` in the backend environment as needed. In Docker Compose, private videos persist in `backend/private_videos`. Run `alembic upgrade head` to create the Performance Studio tables.
+Set `PERFORMANCE_VIDEO_DIR`, `PERFORMANCE_MAX_VIDEO_BYTES`, `PERFORMANCE_MAX_VIDEO_SECONDS`, `PERFORMANCE_SAMPLE_INTERVAL_SECONDS`, `PERFORMANCE_MAX_SAMPLED_FRAMES`, and `PERFORMANCE_MIN_LANDMARK_VISIBILITY` in the backend environment as needed. In Docker Compose, private videos persist in `backend/private_videos`. Run `alembic upgrade head` from `backend/` to create the Performance Studio and athlete activity tables.
 
 ## 🚀 Getting Started
 

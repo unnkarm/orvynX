@@ -149,6 +149,7 @@ class AthleteBase(BaseModel):
     showAge: Optional[bool] = Field(True, validation_alias=AliasChoices("showAge", "show_age"))
     showDob: Optional[bool] = Field(False, validation_alias=AliasChoices("showDob", "show_dob"))
     visibility: Optional[str] = "public"  # public, scouts_only, private
+    openToOpportunities: Optional[bool] = Field(False, validation_alias=AliasChoices("openToOpportunities", "open_to_opportunities"))
     bio: Optional[str] = ""
     primarySport: Optional[str] = Field("Cricket", validation_alias=AliasChoices("primarySport", "primary_sport"))
     level: Optional[str] = "Club"
@@ -187,6 +188,7 @@ class AthleteUpdate(BaseModel):
     showAge: Optional[bool] = Field(None, validation_alias=AliasChoices("showAge", "show_age"))
     showDob: Optional[bool] = Field(None, validation_alias=AliasChoices("showDob", "show_dob"))
     visibility: Optional[str] = None
+    openToOpportunities: Optional[bool] = Field(None, validation_alias=AliasChoices("openToOpportunities", "open_to_opportunities"))
     bio: Optional[str] = None
     primarySport: Optional[str] = Field(None, validation_alias=AliasChoices("primarySport", "primary_sport"))
     level: Optional[str] = None
@@ -205,6 +207,7 @@ class AthleteUpdate(BaseModel):
 class AthleteResponse(AthleteBase):
     id: int
     userId: Optional[int] = Field(None, validation_alias=AliasChoices("userId", "user_id"))
+    recentMatchDate: Optional[str] = None
     stats: Optional[AthleteStatsSchema] = None
     career: Optional[List[CareerEntrySchema]] = []
     achievements: Optional[List[AchievementSchema]] = []

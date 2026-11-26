@@ -2,9 +2,9 @@
 
 ### Talent. Evidence. Opportunity.
 
-**ORVYN** is an AI-powered athlete intelligence and networking platform designed to connect sporting identity, performance insights, talent discovery, and career opportunities.
+**ORVYN** is a cricket talent discovery and performance-evidence platform. It helps emerging cricketers build structured, evidence-backed profiles and helps scouts, coaches, and academies discover players beyond their existing networks.
 
-Starting with cricket, ORVYN aims to give emerging athletes a professional digital presence, help scouts discover talent, and make performance evidence more accessible. The platform is designed to expand into other sports, including football.
+ORVYN focuses on cricket: making talent easier to evaluate and harder to overlook.
 
 ---
 
@@ -12,7 +12,7 @@ Starting with cricket, ORVYN aims to give emerging athletes a professional digit
 
 Athletes often lack a centralized platform to showcase their sporting journey, document achievements, demonstrate performance, and connect with relevant opportunities.
 
-ORVYN addresses this gap through four interconnected pillars:
+ORVYN addresses this gap through connected product workflows:
 
 - **Athlete Identity:** Professional sporting profiles featuring personal information, career history, statistics, achievements, and media.
 - **Athlete Network:** A community where athletes can share updates, connect, and showcase their progress.
@@ -25,10 +25,12 @@ ORVYN addresses this gap through four interconnected pillars:
 | Module | Description |
 |---|---|
 | Authentication | Secure registration and login |
-| Athlete Profiles | Sport-specific profiles and achievements |
+| Athlete Profiles | Cricket identity, career history, sourced statistics, achievements, and public evidence |
 | Social Network | Athlete-owned match and training posts with photo/video media, all/following feeds, likes, comments, follows, and an activity timeline |
-| Performance Studio | Video-based performance analysis |
-| Athlete Discovery | Search and filter athletes |
+| Performance Studio | Private video analysis, annotated samples, and side-by-side comparisons of compatible reports |
+| Activity & Season Recap | Private training log, consistency heatmap, recorded innings timeline, and recap from logged evidence |
+| Athlete Discovery | Search, shortlist, and explore coarse state-level athlete distribution with explicit visibility filters |
+| Shareable Dossier | Public athlete profile with copy-link and print-to-PDF support |
 | Opportunities | Explore trials, sponsorships, and recruitment |
 
 ## Technology Stack

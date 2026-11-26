@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageHead from "@/components/PageHead";
 import { activeSport } from "@/lib/cricket";
 import { api, apiBase } from "@/lib/api";
@@ -56,6 +56,11 @@ type Analysis = {
   created_at: string;
   frames: Frame[];
   metrics: Metric[];
+};
+
+type AnalysisComparison = {
+  left: { video: VideoRecord; analysis: Analysis };
+  right: { video: VideoRecord; analysis: Analysis };
 };
 
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
@@ -150,6 +155,12 @@ export default function Studio() {
   const [history, setHistory] = useState<VideoRecord[]>([]);
   const [selectedVideo, setSelectedVideo] = useState<VideoRecord | null>(null);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [comparison, setComparison] = useState<AnalysisComparison | null>(null);
+  const [compareLeftId, setCompareLeftId] = useState("");
+  const [compareRightId, setCompareRightId] = useState("");
+  const [compareFrameIndex, setCompareFrameIndex] = useState<[number, number]>([0, 0]);
+  const [compareFrameUrls, setCompareFrameUrls] = useState<Record<string, string>>({});
+  const [compareBusy, setCompareBusy] = useState(false);
   const [frameUrls, setFrameUrls] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -230,6 +241,31 @@ export default function Studio() {
     };
   }, [analysis, session?.token]);
 
+  useEffect(() => {
+    if (!comparison || !session?.token) {
+      setCompareFrameUrls({});
+      return;
+    }
+    let active = true;
+    const objectUrls: string[] = [];
+    const reports = [comparison.left.analysis, comparison.right.analysis];
+    Promise.all(reports.flatMap((report) => report.frames.filter((frame) => frame.has_visualization).map(async (frame) => {
+      const response = await fetch(`${apiBase}/api/v1/studio/video-analyses/${report.id}/frames/${frame.id}`, {
+        headers: { Authorization: `Bearer ${session.token}` },
+      });
+      if (!response.ok) throw new Error("Could not load a comparison frame.");
+      const url = URL.createObjectURL(await response.blob());
+      objectUrls.push(url);
+      return [frame.id, url] as const;
+    })))
+      .then((entries) => { if (active) setCompareFrameUrls(Object.fromEntries(entries)); })
+      .catch((err: Error) => { if (active) setError(err.message); });
+    return () => {
+      active = false;
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [comparison, session?.token]);
+
   function chooseFile(candidate?: File) {
     setError("");
     setAnalysis(null);
@@ -300,6 +336,36 @@ export default function Studio() {
     }
   }
 
+  async function compareReports() {
+    const leftVideo = history.find((video) => video.id === compareLeftId);
+    const rightVideo = history.find((video) => video.id === compareRightId);
+    if (!session?.token || !leftVideo?.latest_analysis_id || !rightVideo?.latest_analysis_id) {
+      setError("Choose two completed reports to compare.");
+      return;
+    }
+    if (leftVideo.id === rightVideo.id || leftVideo.camera_angle !== rightVideo.camera_angle) {
+      setError("Choose two different reports recorded from the same camera angle.");
+      return;
+    }
+    setCompareBusy(true);
+    setError("");
+    try {
+      const [leftAnalysis, rightAnalysis] = await Promise.all([
+        request<Analysis>(`/api/v1/studio/video-analyses/${leftVideo.latest_analysis_id}`, session.token),
+        request<Analysis>(`/api/v1/studio/video-analyses/${rightVideo.latest_analysis_id}`, session.token),
+      ]);
+      if (leftAnalysis.processing_status !== "completed" || rightAnalysis.processing_status !== "completed") {
+        throw new Error("Both reports must be completed before comparison.");
+      }
+      setComparison({ left: { video: leftVideo, analysis: leftAnalysis }, right: { video: rightVideo, analysis: rightAnalysis } });
+      setCompareFrameIndex([0, 0]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not compare these reports.");
+    } finally {
+      setCompareBusy(false);
+    }
+  }
+
   async function deleteVideo(video: VideoRecord) {
     if (!session?.token || !confirm(`Delete ${video.original_filename} and its analysis? This cannot be undone.`)) return;
     try {
@@ -330,6 +396,28 @@ export default function Studio() {
   const metricGroups = Object.groupBy(analysis?.metrics || [], (metric) => metric.metric_name);
   const poseQuality = analysis?.result.pose_detection;
   const canUpload = ready && session?.role === "athlete" && Boolean(session.token);
+  const completedVideos = history.filter((video) => video.latest_analysis_status === "completed");
+  const comparisonRows = useMemo(() => {
+    if (!comparison) return [];
+    const aggregate = (report: Analysis) => {
+      const grouped = new Map<string, Metric[]>();
+      for (const metric of report.metrics) {
+        if (metric.availability_status !== "available" || metric.metric_value === null) continue;
+        grouped.set(metric.metric_name, [...(grouped.get(metric.metric_name) || []), metric]);
+      }
+      return grouped;
+    };
+    const left = aggregate(comparison.left.analysis);
+    const right = aggregate(comparison.right.analysis);
+    return [...left.keys()].flatMap((name) => {
+      const before = left.get(name) || [];
+      const after = right.get(name) || [];
+      if (!after.length || before[0].unit !== after[0].unit) return [];
+      const leftMean = before.reduce((total, point) => total + (point.metric_value || 0), 0) / before.length;
+      const rightMean = after.reduce((total, point) => total + (point.metric_value || 0), 0) / after.length;
+      return [{ name, leftMean, rightMean, change: rightMean - leftMean, unit: before[0].unit, leftCount: before.length, rightCount: after.length }];
+    });
+  }, [comparison]);
 
   return (
     <>
@@ -376,6 +464,59 @@ export default function Studio() {
 
       <section className="stack" style={{ marginTop: "1.75rem" }} aria-labelledby="history">
         <h2 id="history">Analysis history</h2>
+        <section className="panel stack" aria-labelledby="compare-reports">
+          <div>
+            <h3 id="compare-reports">Compare two sessions</h3>
+            <p className="muted small">Only completed reports from the same camera angle can be compared. Values are differences in available 2D measurements, not technique scores.</p>
+          </div>
+          <div className="grid-2">
+            {[{ label: "Session A", value: compareLeftId, update: setCompareLeftId }, { label: "Session B", value: compareRightId, update: setCompareRightId }].map((choice) => (
+              <label className="field" key={choice.label}><span>{choice.label}</span>
+                <select value={choice.value} onChange={(event) => choice.update(event.target.value)}>
+                  <option value="">Select a completed session</option>
+                  {completedVideos.filter((video) => !compareLeftId || video.camera_angle === history.find((item) => item.id === compareLeftId)?.camera_angle).map((video) => (
+                    <option key={video.id} value={video.id}>{video.original_filename} · {video.camera_angle.replace("_", "-")} · {video.created_at.slice(0, 10)}</option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+          <button type="button" className="btn seam" onClick={() => void compareReports()} disabled={compareBusy || !compareLeftId || !compareRightId}>
+            {compareBusy ? "Loading reports…" : "Compare sessions"}
+          </button>
+          {comparison && (
+            <div className="stack">
+              <div className="grid-2">
+                {([comparison.left, comparison.right] as const).map(({ video, analysis: report }, side) => {
+                  const frames = report.frames.filter((frame) => frame.has_visualization);
+                  const index = Math.min(compareFrameIndex[side], Math.max(0, frames.length - 1));
+                  const frame = frames[index];
+                  return (
+                    <figure className="panel" key={video.id}>
+                      <figcaption><strong>{side === 0 ? "Session A" : "Session B"} · {video.original_filename}</strong><p className="muted small">{video.camera_angle.replace("_", "-")} · {video.created_at.slice(0, 10)}</p></figcaption>
+                      {frame && compareFrameUrls[frame.id] ? <img src={compareFrameUrls[frame.id]} alt={`Pose overlay at ${frame.timestamp.toFixed(2)} seconds`} style={{ width: "100%", marginTop: ".5rem", borderRadius: 6 }} /> : <p className="muted small" style={{ marginTop: ".5rem" }}>No annotated frames are available in this report.</p>}
+                      {frames.length > 0 && <label className="field" style={{ marginTop: ".5rem" }}><span>Sampled frame {index + 1} of {frames.length} · {frame?.timestamp.toFixed(2)}s</span><input type="range" min={0} max={frames.length - 1} value={index} onChange={(event) => setCompareFrameIndex((previous) => side === 0 ? [Number(event.target.value), previous[1]] : [previous[0], Number(event.target.value)])} /></label>}
+                    </figure>
+                  );
+                })}
+              </div>
+              {comparisonRows.length ? (
+                <div className="panel">
+                  <h3>Available measured samples</h3>
+                  <div className="stack" style={{ marginTop: ".5rem" }}>
+                    {comparisonRows.map((row) => (
+                      <div className="row between" key={row.name} style={{ borderBottom: "1px solid var(--line)", padding: ".4rem 0" }}>
+                        <span>{METRIC_LABELS[row.name] || row.name}</span>
+                        <span className="small">{row.leftMean.toFixed(2)} → {row.rightMean.toFixed(2)} {row.unit} <span className="muted">({row.change > 0 ? "+" : ""}{row.change.toFixed(2)} · {row.leftCount}/{row.rightCount} samples)</span></span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="muted small" style={{ marginTop: ".5rem" }}>Means include only available samples with matching metric names and units. Frame sampling, occlusion and camera setup can affect the measurements.</p>
+                </div>
+              ) : <p className="muted small">No comparable metrics are available in both reports.</p>}
+            </div>
+          )}
+        </section>
         {loadingHistory && <p className="muted" role="status">Loading your videos…</p>}
         {!loadingHistory && !history.length && <div className="panel"><p className="muted">No uploaded videos yet. Your saved reports will appear here.</p></div>}
         {history.map((video) => (

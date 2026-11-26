@@ -23,8 +23,28 @@ type SortKey = keyof typeof SORTS;
 
 const initial = {
   q: "", role: "", batting: "", bowling: "", age: "", level: "", tournament: "",
-  minRuns: "", minWickets: "", verifiedOnly: false,
+  minRuns: "", minWickets: "", verifiedOnly: false, footageOnly: false, seekingOnly: false, recentOnly: false,
 };
+
+const STATE_CENTERS: Record<string, [number, number]> = {
+  "Jammu and Kashmir": [75.3, 33.7], "Himachal Pradesh": [77.2, 31.7], Punjab: [75.3, 31.1],
+  Haryana: [76.1, 29.2], Delhi: [77.1, 28.6], Uttarakhand: [79.0, 30.1], Rajasthan: [73.8, 26.8],
+  "Uttar Pradesh": [80.8, 26.8], Bihar: [85.3, 25.9], Sikkim: [88.5, 27.5], Assam: [92.9, 26.2],
+  "West Bengal": [87.9, 23.2], Jharkhand: [85.3, 23.6], Odisha: [85.1, 20.5], Chhattisgarh: [82.0, 21.3],
+  "Madhya Pradesh": [78.7, 23.5], Gujarat: [71.5, 22.3], Maharashtra: [75.7, 19.7],
+  Goa: [74.0, 15.3], Telangana: [79.0, 18.1], "Andhra Pradesh": [79.7, 15.9],
+  Karnataka: [76.0, 15.0], Kerala: [76.3, 10.5], "Tamil Nadu": [78.6, 11.0],
+};
+
+function stateFromLocation(location: string): string | null {
+  const state = location.split(",").pop()?.trim();
+  return state && STATE_CENTERS[state] ? state : null;
+}
+
+function mapPoint(state: string): [number, number] {
+  const [longitude, latitude] = STATE_CENTERS[state];
+  return [26 + ((longitude - 68) / 30) * 348, 28 + ((37 - latitude) / 31) * 410];
+}
 
 export default function Discover() {
   const { session } = useSession();
@@ -40,6 +60,7 @@ export default function Discover() {
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const [error, setError] = useState("");
   const canShortlist = session?.role === "scout" || session?.role === "coach" || session?.role === "admin";
+  const canEvaluate = canShortlist || session?.role === "organization";
   const tournaments = useMemo(() => Array.from(new Set(athletesList.flatMap((a) => a.tournaments))).sort(), [athletesList]);
 
   useEffect(() => {
@@ -100,8 +121,20 @@ export default function Discover() {
       .filter((a) => !f.minRuns || a.stats.runs >= Number(f.minRuns))
       .filter((a) => !f.minWickets || a.stats.wickets >= Number(f.minWickets))
       .filter((a) => !f.verifiedOnly || a.achievements.some((x) => x.verified))
+      .filter((a) => !f.footageOnly || Boolean(a.analyses?.length || a.media?.some((item) => item.mediaType === "video")))
+      .filter((a) => !f.seekingOnly || a.openToOpportunities)
+      .filter((a) => !f.recentOnly || Boolean(a.recentMatchDate && Date.now() - new Date(a.recentMatchDate).getTime() <= 60 * 86400000))
       .sort((a, b) => SORTS[sort].get(b) - SORTS[sort].get(a));
   }, [athletesList, f, sort]);
+
+  const regions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const athlete of results) {
+      const state = stateFromLocation(athlete.location);
+      if (state) counts.set(state, (counts.get(state) || 0) + 1);
+    }
+    return [...counts.entries()].map(([state, count]) => ({ state, count, point: mapPoint(state) }));
+  }, [results]);
 
   const select = (label: string, key: keyof typeof initial, options: string[]) => (
     <label className="field">
@@ -116,8 +149,13 @@ export default function Discover() {
   return (
     <>
       <PageHead
-        title="Discover athletes"
-        intro="Filter and sort by the fields on each profile. Results are ordered only by the statistic you choose."
+        title="Cricket talent discovery"
+        action={
+          <Link href="/profile" className="btn small secondary">
+            View my profile
+          </Link>
+        }
+        intro="Search verified cricket profiles by role, location, playing level and performance evidence."
       />
       <div className="split">
         <form className="panel filters" aria-label="Athlete filters" onSubmit={(e) => e.preventDefault()}>
@@ -145,10 +183,52 @@ export default function Discover() {
             <input type="checkbox" checked={f.verifiedOnly} onChange={(e) => set("verifiedOnly", e.target.checked)} style={{ width: 20, height: 20 }} />
             <span>Has a verified achievement</span>
           </label>
+          <label className="row" style={{ flexWrap: "nowrap" }}>
+            <input type="checkbox" checked={f.footageOnly} onChange={(e) => set("footageOnly", e.target.checked)} style={{ width: 20, height: 20 }} />
+            <span>Has match or analysis footage</span>
+          </label>
+          {canEvaluate && (
+            <>
+              <label className="row" style={{ flexWrap: "nowrap" }}>
+                <input type="checkbox" checked={f.seekingOnly} onChange={(e) => set("seekingOnly", e.target.checked)} style={{ width: 20, height: 20 }} />
+                <span>Seeking opportunities</span>
+              </label>
+              <label className="row" style={{ flexWrap: "nowrap" }}>
+                <input type="checkbox" checked={f.recentOnly} onChange={(e) => set("recentOnly", e.target.checked)} style={{ width: 20, height: 20 }} />
+                <span>Recent recorded match (60 days)</span>
+              </label>
+            </>
+          )}
           <button type="button" className="btn secondary small" onClick={() => setF(initial)}>Clear filters</button>
         </form>
 
         <section aria-labelledby="results" className="stack">
+          {canEvaluate && (
+            <section className="panel stack" aria-labelledby="radar-heading">
+              <div className="row between">
+                <div>
+                  <h2 id="radar-heading" style={{ fontSize: "1.2rem" }}>Regional talent radar</h2>
+                  <p className="muted small">Approximate state-level distribution from profiles visible to your account.</p>
+                </div>
+                <span className="tag plain">{regions.reduce((total, region) => total + region.count, 0)} players mapped</span>
+              </div>
+              <svg viewBox="0 0 400 460" role="img" aria-label="Approximate map of athlete profile counts by Indian state" style={{ width: "100%", maxHeight: 420, background: "var(--panel-hover)", borderRadius: 8 }}>
+                <path d="M92 29 L141 34 L180 51 L216 68 L249 80 L276 106 L306 123 L294 153 L313 174 L291 201 L279 228 L256 256 L248 289 L226 316 L218 351 L198 379 L186 414 L169 388 L159 353 L139 330 L126 302 L105 280 L88 246 L70 222 L62 188 L67 157 L77 129 L70 100 L83 73 Z" fill="#e0ebe3" stroke="#91a69a" strokeWidth="2" />
+                {regions.map(({ state, count, point: [x, y] }) => (
+                  <g key={state} role="button" tabIndex={0} aria-label={`${state}: ${count} players`} onClick={() => set("q", state)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") set("q", state); }}>
+                    <circle cx={x} cy={y} r={Math.min(16, 7 + Math.log2(count) * 2)} fill="#2c6a4d" fillOpacity=".85" stroke="white" strokeWidth="2" />
+                    <title>{state}: {count} players — approximate state center</title>
+                  </g>
+                ))}
+              </svg>
+              <div className="row" style={{ gap: ".4rem", flexWrap: "wrap" }}>
+                {regions.map((region) => (
+                  <button type="button" key={region.state} className="tag plain" onClick={() => set("q", region.state)}>{region.state} · {region.count}</button>
+                ))}
+              </div>
+              <p className="muted small">Map markers use state centers only; precise coordinates are neither collected nor displayed. Match recency appears only for records athletes chose to share with eligible evaluator accounts.</p>
+            </section>
+          )}
           <div className="row between">
             <h2 id="results" style={{ fontSize: "1.2rem" }} aria-live="polite">
               {results.length} of {athletesList.length} athletes
@@ -183,6 +263,7 @@ export default function Discover() {
                   <div className="muted small">
                     {a.role} · {a.ageCategory} · {a.location} · {a.level}
                   </div>
+                  {a.currentTeam && <div className="muted small">{a.currentTeam}</div>}
                   <div className="small">
                     {a.stats.runs} runs, avg {a.stats.battingAvg}, SR {a.stats.strikeRate}
                     {a.stats.wickets > 0 && <>, {a.stats.wickets} wickets, econ {a.stats.economy}</>}
@@ -191,6 +272,9 @@ export default function Discover() {
                     <span className="tag plain">{a.battingStyle}</span>
                     {a.bowlingStyle !== "Does not bowl" && <span className="tag plain">{a.bowlingStyle}</span>}
                     {verified > 0 && <span className="tag">{verified} verified</span>}
+                    {Boolean(a.analyses?.length || a.media?.some((item) => item.mediaType === "video")) && <span className="tag plain">Footage available</span>}
+                    {canEvaluate && a.openToOpportunities && <span className="tag">Seeking opportunities</span>}
+                    {canEvaluate && a.recentMatchDate && <span className="tag plain">Match logged {a.recentMatchDate}</span>}
                   </div>
                 </div>
                 <div className="row">
