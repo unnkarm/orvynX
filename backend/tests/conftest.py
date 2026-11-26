@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from app.api.deps import get_db
 from app.core.database import Base
 import app.core.database as core_db
+from app.core.rate_limit import rate_limiter
 from app.core.security import create_access_token
 from app.db.init_db import init_db
 from app.main import app
@@ -45,6 +46,13 @@ def setup_test_db():
         db.close()
     yield
     Base.metadata.drop_all(bind=engine)
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter():
+    rate_limiter.reset()
+    yield
+    rate_limiter.reset()
 
 
 @pytest.fixture

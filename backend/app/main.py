@@ -12,11 +12,12 @@ from app.db.init_db import init_db
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure upload directory exists and database is initialized with initial seed
+    settings.validate_production_settings()
     os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     os.makedirs(settings.PERFORMANCE_VIDEO_DIR, exist_ok=True)
-    with SessionLocal() as db:
-        init_db(db)
+    if not settings.is_production:
+        with SessionLocal() as db:
+            init_db(db)
     yield
     # Shutdown logic (if any)
 
@@ -43,6 +44,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
 
 # Mount local uploads directory if it exists for media fallback
 os.makedirs(settings.UPLOAD_DIR, exist_ok=True)

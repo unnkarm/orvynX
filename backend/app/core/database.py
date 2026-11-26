@@ -39,7 +39,15 @@ if not os.path.exists(_sqlite_file):
 _sqlite_url = f"sqlite:///{_sqlite_file.replace(os.sep, '/')}"
 
 connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
+if settings.is_production:
+    if not settings.DATABASE_URL.startswith("postgresql"):
+        raise RuntimeError("Production requires a PostgreSQL DATABASE_URL.")
+    engine = create_engine(
+        settings.DATABASE_URL,
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": 5},
+    )
+elif settings.DATABASE_URL.startswith("sqlite"):
     connect_args = {"check_same_thread": False, "timeout": 30}
     engine = create_engine(
         settings.DATABASE_URL,

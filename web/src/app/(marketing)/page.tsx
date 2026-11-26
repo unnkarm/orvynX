@@ -1,25 +1,11 @@
 import Link from "next/link";
 import PoseFigure from "@/components/PoseFigure";
-import Logo from "@/components/Logo";
+import { MarketingFooter, MarketingHeader } from "@/components/MarketingChrome";
 
 export default function Landing() {
   return (
     <>
-      <header className="site-head">
-        <Link href="/" className="brand" aria-label="Orvyn home" style={{ textDecoration: "none" }}>
-          <Logo variant="light" height={34} priority />
-        </Link>
-        <nav className="site-nav" aria-label="Landing navigation">
-          <a href="#platform">Platform</a>
-          <a href="#performance">Performance Intelligence</a>
-          <Link href="/discover">Discover Athletes</Link>
-          <Link href="/opportunities">Opportunities</Link>
-        </nav>
-        <div className="row">
-          <Link href="/auth" className="btn secondary small">Sign in</Link>
-          <Link href="/auth?mode=signup" className="btn seam small">Get started</Link>
-        </div>
-      </header>
+      <MarketingHeader />
 
       <main>
         {/* Hero Section */}
@@ -233,49 +219,7 @@ export default function Landing() {
         </section>
       </main>
 
-      {/* Complete Footer */}
-      <footer className="footer">
-        <div className="footer-grid">
-          <div className="footer-col">
-            <Link href="/" className="brand" aria-label="Orvyn home" style={{ textDecoration: "none", marginBottom: ".6rem" }}>
-              <Logo variant="light" height={30} />
-            </Link>
-            <p className="muted small" style={{ maxWidth: "34ch" }}>
-              Talent. Evidence. Opportunity. An intelligent platform connecting sporting identity, performance evidence, and career pathways.
-            </p>
-          </div>
-
-          <div className="footer-col">
-            <h4>Platform</h4>
-            <Link href="/discover">Discover Athletes</Link>
-            <Link href="/opportunities">Opportunities &amp; Trials</Link>
-            <Link href="/studio">Performance Studio</Link>
-            <Link href="/community">Athlete Community</Link>
-          </div>
-
-          <div className="footer-col">
-            <h4>Stakeholders</h4>
-            <Link href="/auth?mode=signup">For Athletes</Link>
-            <Link href="/discover">For Scouts &amp; Coaches</Link>
-            <Link href="/organization">For Academies &amp; Clubs</Link>
-            <Link href="/auth">Organization Portal</Link>
-          </div>
-
-          <div className="footer-col">
-            <h4>About &amp; Legal</h4>
-            <Link href="/auth">Sign In</Link>
-            <a href="#platform">Platform Architecture</a>
-            <a href="#performance">Privacy &amp; Video Integrity</a>
-            <span className="muted small">Terms of Service</span>
-            <span className="muted small">support@orvyn.app</span>
-          </div>
-        </div>
-
-        <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: "1.25rem", marginTop: "1rem" }}>
-          <span className="muted small">&copy; {new Date().getFullYear()} ORVYN Technologies. All rights reserved.</span>
-          <span className="muted small">Cricket MVP. Profiles and listings shown contain demonstration and test data.</span>
-        </div>
-      </footer>
+      <MarketingFooter />
     </>
   );
 }

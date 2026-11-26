@@ -1,6 +1,7 @@
 import logging
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.core.database import Base, engine
 from app.core.security import get_password_hash
 from app.models.athlete import Achievement, AthleteMedia, AthleteProfile, CareerEntry
@@ -80,6 +81,10 @@ def init_db(db: Session) -> None:
     target_engine = db.get_bind() or engine
     Base.metadata.create_all(bind=target_engine)
     _upgrade_schema(db)
+
+    if not settings.should_seed_demo_data():
+        logger.info("Skipping demo data seeding (SEED_DEMO_DATA is disabled).")
+        return
 
     # 1. Seed Demo Users if not present
     if not db.query(User).filter(User.email == "aarav@orvyn.com").first():

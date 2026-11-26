@@ -49,9 +49,16 @@ def test_get_nonexistent_athlete(client):
     assert response.status_code == 404
 
 
-def test_update_athlete_profile(client):
+def test_update_athlete_profile(client, auth_headers):
+    unauth = client.put(
+        "/api/v1/athletes/aarav-sen",
+        json={"bio": "Unauthorized attempt"},
+    )
+    assert unauth.status_code == 401
+
     response = client.put(
         "/api/v1/athletes/aarav-sen",
+        headers=auth_headers,
         json={
             "bio": "Updated bio: Left-handed top-order batter training for state trials.",
             "stats": {"runs": 1750, "matches": 43},
@@ -63,9 +70,16 @@ def test_update_athlete_profile(client):
     assert data["stats"]["runs"] == 1750
 
 
-def test_add_achievement(client):
+def test_add_achievement(client, auth_headers):
+    unauth = client.post(
+        "/api/v1/athletes/aarav-sen/achievements",
+        json={"title": "Unauthorized", "year": 2026, "issuer": "Test"},
+    )
+    assert unauth.status_code == 401
+
     response = client.post(
         "/api/v1/athletes/aarav-sen/achievements",
+        headers=auth_headers,
         json={
             "title": "Selected for Zonal Training Camp",
             "year": 2026,

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.core.config import settings
+from app.core.rate_limit import rate_limit
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.athlete import AthleteProfile
 from app.models.organization import OrganizationMember, OrganizationProfile
@@ -17,12 +18,21 @@ from app.schemas.user import UserCreate, UserLogin, UserResponse
 router = APIRouter()
 
 
-@router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
+ALLOWED_PUBLIC_ROLES = {"athlete", "scout", "coach", "organization"}
+
+
+@router.post(
+    "/register",
+    response_model=Token,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("auth_register", settings.AUTH_RATE_LIMIT_MAX_REQUESTS, settings.AUTH_RATE_LIMIT_WINDOW_SECONDS))],
+)
 def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
     """
-    Register a new user account (athlete, scout, or organization) and return a JWT access token.
+    Register a new user account (athlete, scout, coach, or organization) and return a JWT access token.
     """
-    existing_user = db.query(User).filter(User.email == user_in.email).first()
+    normalized_email = user_in.email.strip().lower()
+    existing_user = db.query(User).filter(User.email == normalized_email).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -30,15 +40,15 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
         )
     
     role = user_in.role.lower().strip()
-    if role not in ["athlete", "scout", "coach", "organization", "admin"]:
+    if role not in ALLOWED_PUBLIC_ROLES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Invalid role '{role}'. Allowed roles: athlete, scout, coach, organization.",
         )
 
     user = User(
-        email=user_in.email,
-        name=user_in.name,
+        email=normalized_email,
+        name=user_in.name.strip(),
         role=role,
         hashed_password=get_password_hash(user_in.password),
         is_active=True,
@@ -130,12 +140,17 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)) -> Any:
     }
 
 
-@router.post("/login", response_model=Token)
+@router.post(
+    "/login",
+    response_model=Token,
+    dependencies=[Depends(rate_limit("auth_login", settings.AUTH_RATE_LIMIT_MAX_REQUESTS, settings.AUTH_RATE_LIMIT_WINDOW_SECONDS))],
+)
 def login(credentials: UserLogin, db: Session = Depends(get_db)) -> Any:
     """
     JSON-based login endpoint. Validates email and password, returning JWT access token.
     """
-    user = db.query(User).filter(User.email == credentials.email).first()
+    normalized_email = credentials.email.strip().lower()
+    user = db.query(User).filter(User.email == normalized_email).first()
     if not user or not verify_password(credentials.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -161,7 +176,11 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)) -> Any:
     }
 
 
-@router.post("/token", response_model=Token)
+@router.post(
+    "/token",
+    response_model=Token,
+    dependencies=[Depends(rate_limit("auth_token", settings.AUTH_RATE_LIMIT_MAX_REQUESTS, settings.AUTH_RATE_LIMIT_WINDOW_SECONDS))],
+)
 def login_for_access_token(
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
@@ -169,13 +188,16 @@ def login_for_access_token(
     """
     OAuth2 compatible token login for Swagger UI and OAuth2 clients.
     """
-    user = db.query(User).filter(User.email == form_data.username).first()
+    normalized_email = form_data.username.strip().lower()
+    user = db.query(User).filter(User.email == normalized_email).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Inactive user.")
     
     token = create_access_token(
         subject=user.id,

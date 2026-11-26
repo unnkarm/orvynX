@@ -7,14 +7,15 @@ from app.core.config import settings
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a plain password against a bcrypt hash or direct match."""
+    """Verify a plain password against a bcrypt hash."""
+    if not plain_password or not hashed_password:
+        return False
     try:
         pwd_bytes = plain_password.encode("utf-8")[:72]
         hash_bytes = hashed_password.encode("utf-8")
         return bcrypt.checkpw(pwd_bytes, hash_bytes)
     except Exception:
-        # Fallback to direct check if hash is plain/dummy in testing
-        return plain_password == hashed_password
+        return False
 
 
 def get_password_hash(password: str) -> str:
