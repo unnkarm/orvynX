@@ -66,7 +66,7 @@ backend/
 │       ├── 0002_athlete_network.py     # Comments, follows, activity tables
 │       ├── 0003_performance_studio.py  # Private video analysis tables
 │       ├── 0004_athlete_activity_matches.py
-│       └── 0005_athlete_opportunity_preference.py
+│       └── 0005_athlete_opportunity.py
 ├── tests/                              # Pytest test suite
 │   ├── conftest.py                     # TestClient, SQLite memory DB fixtures
 │   ├── test_auth.py                    # JWT authentication tests
