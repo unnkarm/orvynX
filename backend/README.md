@@ -65,7 +65,7 @@ backend/
 │       ├── 0001_initial_schema.py      # Initial schema migration
 │       ├── 0002_athlete_network.py     # Comments, follows, activity tables
 │       ├── 0003_performance_studio.py  # Private video analysis tables
-│       ├── 0004_athlete_activity_and_matches.py
+│       ├── 0004_athlete_activity_matches.py
 │       └── 0005_athlete_opportunity_preference.py
 ├── tests/                              # Pytest test suite
 │   ├── conftest.py                     # TestClient, SQLite memory DB fixtures

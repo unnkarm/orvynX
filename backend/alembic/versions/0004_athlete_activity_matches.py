@@ -1,6 +1,6 @@
 """Store athlete training sessions and innings events.
 
-Revision ID: 0004_athlete_activity_and_matches
+Revision ID: 0004_athlete_activity_matches
 Revises: 0003_performance_studio
 """
 from typing import Sequence, Union
@@ -8,7 +8,7 @@ from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
-revision: str = "0004_athlete_activity_and_matches"
+revision: str = "0004_athlete_activity_matches"
 down_revision: Union[str, None] = "0003_performance_studio"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
