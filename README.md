@@ -7,6 +7,10 @@
 ORVYN focuses on cricket: making talent easier to evaluate and harder to overlook.
 
 ---
+##Deployed links
+
+Frontend - https://orvyn-x.vercel.app
+Backend - https://orvynx-backend.onrender.com
 
 ## Overview
 
